@@ -84,3 +84,6 @@ Release/
 /savegame.txt
 /leaderboard.txt
 /test_*.txt
+
+# Editor settings (machine-specific)
+.vscode/
