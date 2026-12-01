@@ -37,6 +37,42 @@ that has no MinGW installed (for example the projector laptop).
 
 ---
 
+## Graphical version (raylib)
+
+There is also a windowed version with the mouse. It uses the **same chess classes** (Board, the pieces,
+Move, History, Player, FileManager), so the rules, save files and leaderboard are shared with the console game.
+
+**Build (Windows):** install raylib in MSYS2 (`pacman -S mingw-w64-ucrt-x86_64-raylib`), then double-click
+**`build_gui.bat`**. It makes **`chess_gui.exe`**. Everything is linked statically, so this one file runs on any
+Windows 10/11 PC without MSYS2. Copy the `demo` folder next to it for the demo saves.
+
+**Screens:**
+- **Start:** type both names (one word each, Tab switches box, Enter starts). You can also open Load Game or the Leaderboard here.
+- **Game:** click a piece to see its legal moves (dots, or rings on pieces you can capture), then click a target.
+  The last move is highlighted, and a King in check turns red. A pawn reaching the last rank opens a Q/R/B/N picker.
+  The side panel shows the players, whose turn it is, captured pieces, the material lead, the move list
+  (scroll with the mouse wheel) and the buttons **Undo, Save, Load, New Game, Resign, Draw**.
+  The Load dialog has one-click buttons for the five demo games.
+- **End:** shows the result (checkmate, stalemate, resignation, draw) and updates the leaderboard.
+- **Leaderboard:** players sorted by wins.
+
+The window can be resized or maximised (e.g. on a projector) and everything scales to fit.
+
+| GUI class (in `gui/`) | Job |
+|---|---|
+| `Widget` (abstract) | base of all controls: pure virtual `update()` / `draw()` |
+| `Button`, `TextBox` | `: public Widget`, override `update()` and `draw()` |
+| `BoardView` | draws a `Board` (squares, coordinates, highlights, pieces) and turns clicks into squares |
+| `PieceArt` | draws our own pieces from simple shapes (static functions, no image files) |
+| `Ui` | fonts, colours and text helpers (static members) |
+| `GuiGame` | screens, dialogs and turns; owns a `Board` and a `History<Move>`, works with two `Player`s |
+
+`gui/RaylibWrapper.h` puts raylib inside `namespace rl`, because raylib has its own `Color` type that would clash
+with our `enum class Color`. `gui/GlfwStaticLink.cpp` is only a build fix that makes the fully static exe possible.
+The GUI files are in their own folder so that `g++ *.cpp` in the root still builds only the console game.
+
+---
+
 ## How to play
 
 The main menu has **New Game**, **Load Game**, **Leaderboard** and **Exit**.
