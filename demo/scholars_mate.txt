@@ -1,0 +1,16 @@
+Owais Haris
+WHITE
+r.bqkb.r
+pppp.ppp
+..n..n..
+....p..Q
+..B.P...
+........
+PPPP.PPP
+RNB.K.NR
+e2 e4
+e7 e5
+f1 c4
+b8 c6
+d1 h5
+g8 f6

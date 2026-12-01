@@ -31,7 +31,7 @@ public:
                   Color turn, const Board& board, const std::vector<Move>& moves) const;
     SaveData loadGame(const std::string& fileName) const;
 
-    // STL: std::map — name -> Player, so each player appears only once
+    // OOP: STL — std::map — name -> Player, so each player appears only once
     std::map<std::string, Player> loadLeaderboard() const;
     void saveLeaderboard(const std::map<std::string, Player>& players) const;
     std::vector<Player> getRanking() const;  // sorted best first (STL: std::sort)

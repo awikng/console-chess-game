@@ -22,7 +22,7 @@ static std::string trim(const std::string& text) {
 void FileManager::saveGame(const std::string& fileName, const std::string& whiteName,
                            const std::string& blackName, Color turn, const Board& board,
                            const std::vector<Move>& moves) const {
-    std::ofstream out(fileName);  // file handling: ofstream writes a text file
+    std::ofstream out(fileName);  // OOP: file handling — ofstream writes a text file
     if (!out) {
         throw FileException("Could not create '" + fileName + "'. Check the name and the folder.");
     }
@@ -40,7 +40,7 @@ void FileManager::saveGame(const std::string& fileName, const std::string& white
 }
 
 SaveData FileManager::loadGame(const std::string& fileName) const {
-    std::ifstream in(fileName);  // file handling: ifstream reads a text file
+    std::ifstream in(fileName);  // OOP: file handling — ifstream reads a text file
     if (!in) {
         throw FileException("Could not open '" + fileName + "'. Does the file exist?");
     }
@@ -165,6 +165,6 @@ std::vector<Player> FileManager::getRanking() const {
     for (std::map<std::string, Player>::const_iterator it = players.begin(); it != players.end(); ++it) {
         ranking.push_back(it->second);
     }
-    std::sort(ranking.begin(), ranking.end(), ranksHigher);  // STL: std::sort with our own rule
+    std::sort(ranking.begin(), ranking.end(), ranksHigher);  // OOP: STL — std::sort with our own rule
     return ranking;
 }

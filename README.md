@@ -1,0 +1,167 @@
+# Console Chess
+
+A two-player chess game for the console, written in C++17 for the Object-Oriented Programming Lab
+(BSE-3A, Bahria University H-11).
+
+**Group:** Muhammad Owais Khan (09-131252-055), Haris Essa Khan (09-131252-023)
+**Lab Engineer:** Engr. Saad Mazhar Khan
+
+It has all the rules of chess: check, checkmate, stalemate, castling, en passant and pawn promotion.
+It also has undo, save/load, a leaderboard and a coloured board.
+
+---
+
+## Building and running
+
+### g++ (MinGW / MSYS2 / Linux)
+```
+g++ -std=c++17 -Wall -Wextra -o chess *.cpp
+./chess
+```
+On Windows you can just double-click **`build.bat`**. It adds `-static`, so `chess.exe` also runs on a PC
+that has no MinGW installed (for example the projector laptop).
+
+### Code::Blocks
+1. *File → New → Project → Console application (C++)*, then delete the `main.cpp` it creates.
+2. *Project → Add files…* and add every `.h` and `.cpp` file in the **root folder** (do **not** add `tests/`).
+3. *Settings → Compiler → Compiler flags*: tick **"Have g++ follow the C++17 ISO C++ language standard"**.
+4. Build and run (F9).
+
+### Visual Studio 2022
+1. *Create a new project → Empty Project (C++)*.
+2. Right-click *Source Files → Add → Existing Item…* and add every `.cpp` in the root folder.
+   Add the `.h` files to *Header Files*. Do **not** add `tests/`.
+3. *Project → Properties → C/C++ → Language → C++ Language Standard*: **ISO C++17**
+   (Visual Studio uses C++14 by default, and the game needs C++17).
+4. Copy the `demo` folder next to the project file so *Load Game* can find the demo saves. Then press Ctrl+F5.
+
+---
+
+## How to play
+
+The main menu has **New Game**, **Load Game**, **Leaderboard** and **Exit**.
+White always moves first. Commands are not case-sensitive:
+
+| Command | What it does |
+|---|---|
+| `e2 e4` or `e2e4` | move the piece on e2 to e4 |
+| `e7 e8 q` | move a pawn to the last rank and promote it straight away (q, r, b or n). Without the letter, the game asks. |
+| `e1 g1` | castle (move the King two squares; the Rook jumps over) |
+| `moves e2` | highlight every square the piece on e2 can legally move to |
+| `undo` | take back the last move (including captures, castling, en passant and promotion) |
+| `history` | list all moves of the game |
+| `save` | save to a file (press Enter for `savegame.txt`) |
+| `draw` | offer a draw; the other player answers y/n |
+| `resign` | give up; the other player wins |
+| `help` | show the command list |
+| `menu` | go back to the main menu |
+
+**Board:** UPPERCASE = White, lowercase = Black. P pawn, N knight, B bishop, R rook, Q queen, K king.
+The last move is highlighted in cyan, a King in check is shown in red, and `moves e2` marks targets in green.
+
+Player names must be one word, because `leaderboard.txt` stores each player as `name wins losses draws`
+separated by spaces.
+
+---
+
+## Live demo script
+
+Each demo save stops one move before something interesting. Choose **Load Game** and type the file name:
+
+| File | Type this | What happens |
+|---|---|---|
+| `demo/scholars_mate.txt` | `h5 f7` | Checkmate. The leaderboard is updated. |
+| `demo/promotion.txt` | `b7 b8` (or `b7 a8`) | The game asks Q/R/B/N, and the pawn becomes that piece. Then try `undo`. |
+| `demo/castling.txt` | `e1 g1`, then `e8 c8` | White castles king-side, Black castles queen-side. Try `moves e1` first. |
+| `demo/en_passant.txt` | `e5 d6` | En passant: the pawn on d5 disappears. Then `undo` brings it back. |
+| `demo/stalemate.txt` | `c8 e6` | Stalemate (a draw). Black is not in check but has no legal move. |
+
+Good things to show the examiner:
+- Bad input: `hello`, `z9 z9`, `e2 e5`, moving the opponent's piece. You get a clear message and no crash.
+- A pinned piece cannot move, and you cannot castle through check.
+
+---
+
+## Files
+
+**`savegame.txt`** (any name can be used when saving):
+```
+Owais Haris      <- White's name, Black's name
+BLACK            <- side to move
+rnbqkbnr         <- rank 8 ... rank 1 ('.' = empty, UPPERCASE = White)
+pppp.ppp
+........
+....p...
+....P...
+........
+PPPP.PPP
+RNBQKBNR
+e2 e4            <- the moves, one per line (a promotion looks like: e7 e8 Q)
+e7 e5
+```
+Loading replays the moves from the starting position. This restores castling rights, en passant and the full
+undo history. The game then checks that the result matches the 8 board lines. A missing, broken or edited file
+gives a clear error and returns to the menu.
+
+**`leaderboard.txt`**: one line per player, `name wins losses draws`. It is updated after every finished
+game and shown sorted by wins.
+
+---
+
+## Tests
+
+`tests/` has its own `main()` and is **not** part of the game. It contains 73 checks:
+- **perft** move counts from the start position (depth 1–4: 20 / 400 / 8,902 / 197,281), the "Kiwipete"
+  position (depth 1–3: 48 / 2,039 / 97,862) and two more standard positions. These numbers only come out
+  right if every rule (castling, en passant, promotion, pins, check) is exactly correct.
+- undo of every special move, checkmate and stalemate positions, invalid input, a save → load round trip,
+  broken save files, and every demo file.
+
+Run them from the repo root:
+```
+build_tests.bat          (Windows)
+sh build_tests.sh        (Linux / Git Bash)
+```
+
+---
+
+## Classes and OOP concepts (for the viva)
+
+Every place an OOP concept is used has a comment starting with `// OOP:`. To list them all:
+```
+grep -n "// OOP:" *.h *.cpp          (Git Bash / Linux)
+findstr /n /c:"// OOP:" *.h *.cpp    (Windows cmd)
+```
+
+| Class | Job |
+|---|---|
+| `Position` | a square (row, col); parses `"e2"`; `==` / `!=` |
+| `Piece` (abstract) | colour, position, `hasMoved`; pure virtual `isValidMove()`; virtual `display()`; virtual destructor; `static pieceCount` |
+| `Pawn`, `Knight`, `King` | `: public Piece` (single inheritance) |
+| `Rook`, `Bishop` | `: virtual public Piece` (virtual inheritance) |
+| `Queen` | `: public Rook, public Bishop` (multiple inheritance). Calls `Piece(...)` itself and overrides `display()` etc. to resolve the ambiguity |
+| `Board` | owns all 32 pieces (composition); move/undo; check detection; `movePiece` is overloaded; `friend operator<<`; `friend class Game` |
+| `Move` | everything needed to undo a move exactly |
+| `History<T>` | template stack (`History<Move>` in Game) |
+| `Player` | name, captured pieces, wins/losses/draws; `++player` adds a win |
+| `Game` | menu, turns, commands, checkmate/stalemate; `static totalGames` |
+| `FileManager` | save/load game, leaderboard (`std::map`, `std::sort`) |
+| `InvalidMoveException`, `InvalidInputException`, `FileException` | `: public std::exception`, caught in Game so play continues |
+| `Console` (extra) | colours: `SetConsoleTextAttribute` on Windows, ANSI codes elsewhere |
+| `Input.h` (extra) | `template <class T> T getInput(prompt)`: safe input that never leaves `cin` broken |
+
+Where to find each concept:
+
+| Concept | Where |
+|---|---|
+| Constructors / destructors | `Board::Board()` places 32 pieces; `Board::~Board()` deletes all pieces, including captured ones |
+| Function overloading | `Board::movePiece(Position, Position)` and `Board::movePiece(const std::string&)` |
+| Function overriding | `isValidMove()` and `display()` in every piece class |
+| Runtime polymorphism | `Board::isLegalMove()` and `Board::isSquareAttacked()` call `piece->isValidMove()` / `canAttack()` through `Piece*` |
+| Static members | `Piece::pieceCount`, `Game::totalGames` |
+| Friends | `operator<<` is a friend of Board; `Game` is a friend class of Board (it reads `grid` to draw it) |
+| Operator overloading | `Position ==, !=`, `<<` for Board and Piece, `Player ++` |
+| Exceptions | thrown in `Position`, `Board::movePiece`, `FileManager`; caught in `Game::playLoop()` and `Game::run()` |
+| File handling | `FileManager.cpp` (`ofstream` / `ifstream`) |
+| Templates | `History.h`, `Input.h` |
+| STL | `std::vector<Move>`, `std::vector<Piece*>`, `std::map<std::string, Player>`, `std::sort`, `std::find_if` (finding the King) |

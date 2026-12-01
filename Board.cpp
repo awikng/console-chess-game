@@ -66,7 +66,7 @@ void Board::deleteAllPieces() {
 }
 
 void Board::removeFromOffBoard(Piece* piece) {
-    // STL: std::find locates the pointer, erase removes it from the vector
+    // OOP: STL — std::find locates the pointer, erase removes it from the vector
     std::vector<Piece*>::iterator it = std::find(offBoard.begin(), offBoard.end(), piece);
     if (it != offBoard.end()) {
         offBoard.erase(it);
@@ -164,7 +164,7 @@ static bool isKingPiece(Piece* piece) {
 
 Position Board::findKing(Color color) const {
     std::vector<Piece*> pieces = getPieces(color);
-    // STL: std::find_if returns the first piece for which isKingPiece() is true
+    // OOP: STL — std::find_if returns the first piece for which isKingPiece() is true
     std::vector<Piece*>::iterator it = std::find_if(pieces.begin(), pieces.end(), isKingPiece);
     if (it == pieces.end()) {
         return Position();
@@ -173,7 +173,7 @@ Position Board::findKing(Color color) const {
 }
 
 std::vector<Piece*> Board::getPieces(Color color) const {
-    std::vector<Piece*> pieces;  // STL: std::vector<Piece*>
+    std::vector<Piece*> pieces;  // OOP: STL — std::vector<Piece*>
     for (int row = 0; row < 8; row++) {
         for (int col = 0; col < 8; col++) {
             if (grid[row][col] != nullptr && grid[row][col]->getColor() == color) {
@@ -209,7 +209,7 @@ bool Board::isLegalMove(Position from, Position to) {
 }
 
 std::vector<Move> Board::generateLegalMoves(Color color) {
-    std::vector<Move> moves;  // STL: std::vector<Move>
+    std::vector<Move> moves;  // OOP: STL — std::vector<Move>
     std::vector<Piece*> pieces = getPieces(color);
     const char promotionChoices[4] = {'Q', 'R', 'B', 'N'};
 

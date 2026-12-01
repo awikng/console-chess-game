@@ -276,6 +276,7 @@ int main() {
     testCheckmateAndStalemate();
     testUndoSpecialMoves();
     testSaveLoad();
+    testDemoFiles();
     testPerft();
 
     std::cout << "\n" << passed << " passed, " << failed << " failed\n";

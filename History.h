@@ -9,7 +9,7 @@
 template <class T>
 class History {
 private:
-    std::vector<T> items;  // STL: std::vector stores the items, newest at the back
+    std::vector<T> items;  // OOP: STL — std::vector stores the items, newest at the back
 
 public:
     void push(const T& item) {

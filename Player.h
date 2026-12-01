@@ -10,7 +10,7 @@ class Player {
 private:
     std::string name;
     Color color;
-    std::vector<Piece*> captured;  // STL: pieces this player has taken (the Board still owns them)
+    std::vector<Piece*> captured;  // OOP: STL — pieces this player has taken (the Board still owns them)
     int wins;
     int losses;
     int draws;
