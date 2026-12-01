@@ -1,10 +1,8 @@
 // Automated tests for the chess engine. This file has its own main() and is NOT part of the game.
 //
-// Build (from the repo root):
-//   g++ -std=c++17 -Wall -Wextra -O2 -o run_tests tests/*.cpp Position.cpp Piece.cpp Pawn.cpp Knight.cpp
-//       King.cpp Rook.cpp Bishop.cpp Queen.cpp Board.cpp Move.cpp Player.cpp Game.cpp FileManager.cpp
-//       Console.cpp InvalidMoveException.cpp InvalidInputException.cpp FileException.cpp
-// (that is: every game .cpp file except main.cpp). See README.md for a one-line version.
+// Build (from the repo root), with every game .cpp file except main.cpp:
+//   g++ -std=c++17 -O2 -I. -o run_tests tests/*.cpp $(ls *.cpp | grep -v main.cpp)
+// (Windows: run build_tests.bat, Linux/Git Bash: sh build_tests.sh)
 
 #include "../Board.h"
 #include "../InvalidInputException.h"
@@ -271,11 +269,13 @@ static void testOopDetails() {
 }
 
 int main() {
+    std::cout.setf(std::ios::unitbuf);  // print each line at once, so progress shows during perft
     std::cout << "Console Chess - automated tests\n";
     testInvalidInput();
     testOopDetails();
     testCheckmateAndStalemate();
     testUndoSpecialMoves();
+    testSaveLoad();
     testPerft();
 
     std::cout << "\n" << passed << " passed, " << failed << " failed\n";
