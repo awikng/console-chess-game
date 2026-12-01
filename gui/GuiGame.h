@@ -99,6 +99,7 @@ private:
                                   Color& turnAfter) const;
     bool boardMatches(const Board& target, const std::vector<std::string>& lines) const;
     void validateNames(const std::string& whiteName, const std::string& blackName) const;
+    void setWindowIcon() const;  // title bar / taskbar icon (same art as the exe icon)
     void openLeaderboard(Screen returnTo);
     void openDialog(Dialog newDialog);
     void showMessage(const std::string& text, bool isError);

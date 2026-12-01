@@ -87,3 +87,6 @@ Release/
 
 # Editor settings (machine-specific)
 .vscode/
+
+# Python cache (from gui/icon/make_icon.py)
+__pycache__/

@@ -1,0 +1,7 @@
+// Windows resource file for chess_gui.exe, compiled by windres in build_gui.bat.
+//
+// The name GLFW_ICON matters: Windows Explorer shows the exe's first icon, and GLFW (the window
+// library inside raylib) also uses a resource with exactly this name as the default window icon.
+// The icon itself is drawn by gui/icon/make_icon.py (our own art).
+
+GLFW_ICON ICON "gui/icon/chess.ico"

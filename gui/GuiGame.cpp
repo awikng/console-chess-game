@@ -1,4 +1,5 @@
 #include "GuiGame.h"
+#include "IconData.h"
 #include "PieceArt.h"
 #include "Ui.h"
 
@@ -90,6 +91,7 @@ void GuiGame::run() {
     rl::SetWindowMinSize(500, 340);
     rl::SetExitKey(rl::KEY_NULL);  // Esc closes dialogs instead of the whole program
     rl::SetTargetFPS(60);
+    setWindowIcon();
     Ui::loadFonts();
 
     while (!rl::WindowShouldClose() && !quitRequested) {
@@ -115,6 +117,21 @@ void GuiGame::run() {
 
     Ui::unloadFonts();
     rl::CloseWindow();
+}
+
+// The icon PNGs are compiled into the exe (gui/IconData.h), so no icon file has to sit next to it.
+// Several sizes let Windows pick a sharp one for the title bar (small) and the taskbar (bigger).
+void GuiGame::setWindowIcon() const {
+    rl::Image icons[4] = {
+        rl::LoadImageFromMemory(".png", ICON_16_PNG, static_cast<int>(sizeof(ICON_16_PNG))),
+        rl::LoadImageFromMemory(".png", ICON_32_PNG, static_cast<int>(sizeof(ICON_32_PNG))),
+        rl::LoadImageFromMemory(".png", ICON_48_PNG, static_cast<int>(sizeof(ICON_48_PNG))),
+        rl::LoadImageFromMemory(".png", ICON_64_PNG, static_cast<int>(sizeof(ICON_64_PNG))),
+    };
+    rl::SetWindowIcons(icons, 4);  // raylib copies the pixels, so the images can be freed right away
+    for (int i = 0; i < 4; i++) {
+        rl::UnloadImage(icons[i]);
+    }
 }
 
 // =============================================================================================
