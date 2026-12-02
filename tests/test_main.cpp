@@ -31,7 +31,7 @@ void check(bool condition, const std::string& name) {
 // ---------------------------------------------------------------------------
 // FEN loader (tests only). Example: "r3k2r/p1ppqpb1/... w KQkq -"
 // ---------------------------------------------------------------------------
-static Color loadFen(Board& board, const std::string& fen) {
+Color loadFen(Board& board, const std::string& fen) {
     std::istringstream in(fen);
     std::string placement, side, castling, enPassant;
     in >> placement >> side >> castling >> enPassant;
@@ -277,6 +277,7 @@ int main() {
     testUndoSpecialMoves();
     testSaveLoad();
     testDemoFiles();
+    testBots();
     testPerft();
 
     std::cout << "\n" << passed << " passed, " << failed << " failed\n";

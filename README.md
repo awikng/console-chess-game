@@ -146,12 +146,14 @@ game and shown sorted by wins.
 
 ## Tests
 
-`tests/` has its own `main()` and is **not** part of the game. It contains 73 checks:
+`tests/` has its own `main()` and is **not** part of the game. It contains 93 checks:
 - **perft** move counts from the start position (depth 1–4: 20 / 400 / 8,902 / 197,281), the "Kiwipete"
   position (depth 1–3: 48 / 2,039 / 97,862) and two more standard positions. These numbers only come out
   right if every rule (castling, en passant, promotion, pins, check) is exactly correct.
 - undo of every special move, checkmate and stalemate positions, invalid input, a save → load round trip,
   broken save files, and every demo file.
+- the computer opponents: 50 bot-vs-bot games played to the end with only legal moves, HardBot finding
+  mate in 1, keeping its queen safe, and choosing a move in under 2 seconds.
 
 Run them from the repo root:
 ```
@@ -184,6 +186,8 @@ findstr /n /c:"// OOP:" *.h *.cpp    (Windows cmd)
 | `FileManager` | save/load game, leaderboard (`std::map`, `std::sort`) |
 | `InvalidMoveException`, `InvalidInputException`, `FileException` | `: public std::exception`, caught in Game so play continues |
 | `Console` (extra) | colours: `SetConsoleTextAttribute` on Windows, ANSI codes elsewhere |
+| `Bot` (abstract, extra) | computer opponent: pure virtual `chooseMove(const Board&, Color)`; uses Board's own legal move generator |
+| `EasyBot`, `MediumBot`, `HardBot` (extra) | `: public Bot`. Easy: random legal move. Medium: 1-move look-ahead (captures, checks, no hanging pieces). Hard: minimax + alpha-beta, depth 4 within 1.5 s, material + piece-square evaluation |
 | `Input.h` (extra) | `template <class T> T getInput(prompt)`: safe input that never leaves `cin` broken |
 
 Where to find each concept:

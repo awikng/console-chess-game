@@ -40,6 +40,8 @@ public:
     void reset();                               // back to the starting position
     void clear();                               // remove every piece (used by tests)
     void placePiece(Piece* piece, Position pos);// put a new piece on a square (used by tests)
+    void copyPositionFrom(const Board& other);  // same pieces, hasMoved flags and en passant square,
+                                                // as NEW pieces this board owns (used by the bots)
     static Piece* createPiece(char letter, Position pos);  // 'Q' = white queen, 'q' = black queen
 
     Piece* getPiece(Position pos) const;

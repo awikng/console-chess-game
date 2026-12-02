@@ -79,6 +79,23 @@ void Board::placePiece(Piece* piece, Position pos) {
     piece->setPosition(pos);
 }
 
+// The bots think on their own board so the real game is never touched. Copying a Board with
+// "=" is forbidden (it would delete pieces twice), so this makes fresh copies of every piece.
+void Board::copyPositionFrom(const Board& other) {
+    deleteAllPieces();
+    for (int row = 0; row < 8; row++) {
+        for (int col = 0; col < 8; col++) {
+            Piece* original = other.grid[row][col];
+            if (original != nullptr) {
+                Piece* copy = createPiece(original->getSymbol(), Position(row, col));
+                copy->setMoved(original->hasMoved());  // keeps castling rights exactly the same
+                grid[row][col] = copy;
+            }
+        }
+    }
+    enPassantTarget = other.enPassantTarget;
+}
+
 Piece* Board::createPiece(char letter, Position pos) {
     Color color = std::isupper(static_cast<unsigned char>(letter)) ? Color::WHITE : Color::BLACK;
     switch (std::toupper(static_cast<unsigned char>(letter))) {
