@@ -198,7 +198,7 @@ void GuiGame::openWindow() {
     sf::ContextSettings settings;
     settings.antialiasingLevel = 8;  // smooth edges on circles and slanted lines
     window.create(sf::VideoMode(static_cast<unsigned int>(Ui::WIDTH), static_cast<unsigned int>(Ui::HEIGHT)),
-                  "Chess - OOP Lab Project", sf::Style::Default, settings);
+                  "Royal Chess", sf::Style::Default, settings);
     window.setFramerateLimit(60);
     setWindowIcon();
     arrowCursor.loadFromSystem(sf::Cursor::Arrow);
@@ -1122,7 +1122,7 @@ void GuiGame::drawTitle(sf::RenderTarget& target, const std::string& title) cons
 }
 
 void GuiGame::drawMenuScreen(sf::RenderTarget& target) const {
-    Ui::textCentered(target, "CHESS", sf::FloatRect(0, 46, Ui::WIDTH, 80), 76, Ui::TEXT, true);
+    Ui::textCentered(target, "ROYAL CHESS", sf::FloatRect(0, 46, Ui::WIDTH, 80), 76, Ui::TEXT, true);
 
     // A row of pieces as decoration
     const char row[8] = {'R', 'N', 'B', 'Q', 'k', 'b', 'n', 'r'};

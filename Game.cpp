@@ -52,11 +52,11 @@ Game::Game()
 void Game::printBigBanner() const {
     Console::setColor(Console::YELLOW);
     std::cout << R"BANNER(
-   ____                      _         ____ _
-  / ___|___  _ __  ___  ___ | | ___   / ___| |__   ___  ___ ___
- | |   / _ \| '_ \/ __|/ _ \| |/ _ \ | |   | '_ \ / _ \/ __/ __|
- | |__| (_) | | | \__ \ (_) | |  __/ | |___| | | |  __/\__ \__ \
-  \____\___/|_| |_|___/\___/|_|\___|  \____|_| |_|\___||___/___/
+   ____    ___  __   __    _     _         ____  _   _  _____  ____   ____
+  |  _ \  / _ \ \ \ / /   / \   | |       / ___|| | | || ____|/ ___| / ___|
+  | |_) || | | | \ V /   / _ \  | |      | |    | |_| ||  _|  \___ \ \___ \
+  |  _ < | |_| |  | |   / ___ \ | |___   | |___ |  _  || |___  ___) | ___) |
+  |_| \_\ \___/   |_|  /_/   \_\|_____|   \____||_| |_||_____||____/ |____/
 )BANNER";
     Console::setColor(Console::DARK_GRAY);
     std::cout << "   Object-Oriented Programming Lab  |  BSE-3A  |  Bahria University H-11\n\n";
@@ -617,7 +617,7 @@ void Game::finishGame() {
 void Game::drawScreen() {
     Console::clearScreen();
     Console::setColor(Console::WHITE, Console::DARK_BLUE);
-    std::string title = "  CONSOLE CHESS   " + white.getName() + " (White)  vs  " + black.getName() + " (Black)  ";
+    std::string title = "  ROYAL CHESS   " + white.getName() + " (White)  vs  " + black.getName() + " (Black)  ";
     std::cout << title;
     Console::resetColor();
     std::cout << "\n";

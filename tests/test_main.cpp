@@ -269,7 +269,7 @@ static void testOopDetails() {
 
 int main() {
     std::cout.setf(std::ios::unitbuf);  // print each line at once, so progress shows during perft
-    std::cout << "Console Chess - automated tests\n";
+    std::cout << "Royal Chess - automated tests\n";
     testInvalidInput();
     testOopDetails();
     testCheckmateAndStalemate();

@@ -1,4 +1,4 @@
-# Console Chess
+# Royal Chess
 
 A two-player chess game for the console, written in C++17 for the Object-Oriented Programming Lab
 (BSE-3A, Bahria University H-11).

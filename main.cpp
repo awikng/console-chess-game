@@ -1,4 +1,4 @@
-// Console Chess — OOP Lab Project, BSE-3A, Bahria University H-11
+// Royal Chess (console version) — OOP Lab Project, BSE-3A, Bahria University H-11
 // Muhammad Owais Khan (09-131252-055) and Haris Essa Khan (09-131252-023)
 //
 // Build:  g++ -std=c++17 -Wall -Wextra -o chess *.cpp

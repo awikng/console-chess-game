@@ -35,8 +35,8 @@ bool findEmbeddedResource(const char* name, const void*& data, std::size_t& size
 
 void showErrorBox(const std::string& message) {
 #ifdef _WIN32
-    MessageBoxA(nullptr, message.c_str(), "Chess", MB_OK | MB_ICONERROR);
+    MessageBoxA(nullptr, message.c_str(), "Royal Chess", MB_OK | MB_ICONERROR);
 #else
-    std::cerr << "Chess: " << message << std::endl;
+    std::cerr << "Royal Chess: " << message << std::endl;
 #endif
 }

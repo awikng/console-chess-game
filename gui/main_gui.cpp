@@ -1,4 +1,4 @@
-// Chess (graphical version, SFML) — OOP Lab Project, BSE-3A, Bahria University H-11
+// Royal Chess (graphical version, SFML) — OOP Lab Project, BSE-3A, Bahria University H-11
 // Muhammad Owais Khan (09-131252-055) and Haris Essa Khan (09-131252-023)
 //
 // Build on Windows: run build_gui.bat  ->  chess_gui.exe
