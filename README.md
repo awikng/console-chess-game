@@ -41,8 +41,9 @@ that has no MinGW installed (for example the projector laptop).
 ## Graphical version (SFML)
 
 There is also a windowed version played with the mouse, made with **SFML 2.6**. It uses the **same chess classes**
-(Board, the pieces, Move, History, Player, FileManager and the Bots), so the rules, save files and leaderboard are
-shared with the console game.
+(Board, the pieces, Move, History, Player, FileManager and the Bots), so the rules and save files are shared with
+the console game. The graphical version has no leaderboard screen, but its finished games are still added to
+`leaderboard.txt`, so they show up in the console game's leaderboard.
 
 **Build (Windows):** install SFML in the MSYS2 UCRT64 shell (`pacman -S mingw-w64-ucrt-x86_64-sfml`), then
 double-click **`build_gui.bat`**. It makes **`chess_gui.exe`**. SFML is linked statically and the font is built
@@ -50,7 +51,7 @@ into the exe, so this one file runs on any Windows 10/11 PC without MSYS2. Copy 
 the demo saves.
 
 **Screens:**
-- **Main menu:** Play with Friend, Play with Computer, Play Online, Load Game, Leaderboard, Exit.
+- **Main menu:** Play with Friend, Play with Computer, Play Online, Load Game, Exit.
 - **Play with Friend:** type both names (one word each, Tab switches box, Enter starts).
 - **Play with Computer:** type your name, pick your colour (White or Black) and the level (Easy, Medium, Hard).
   The computer plays as `EasyBot`, `MediumBot` or `HardBot`. These names are reserved: a person cannot use them,
@@ -66,9 +67,8 @@ the demo saves.
   computer accepts only if it is behind on material. Loading a save that has a computer player continues the game
   against that computer.
 - **Play Online:** two laptops play against each other over the network (see *Play online* below).
-- **End:** shows the result (checkmate, stalemate, resignation, draw) and updates the leaderboard (computer
-  players are on it too).
-- **Leaderboard:** players sorted by wins.
+- **End:** shows the result (checkmate, stalemate, resignation, draw), with **Play Again** (online: **Rematch**)
+  and **Main Menu**. The result is added to `leaderboard.txt` (computer players too).
 
 The window can be resized or maximised (e.g. on a projector). Everything is drawn on a 1000 x 680 canvas that an
 `sf::View` scales to fit, and every click is converted back to canvas coordinates, so clicks stay exact.
@@ -195,8 +195,8 @@ Good things to show the examiner:
 - A pinned piece cannot move, and you cannot castle through check.
 
 **Graphical version (`chess_gui.exe`)**, about 5 minutes. Maximise the window on the projector first.
-1. **Load Game → Scholar's mate** (demo button) → Load. Click the queen on h5, then f7: checkmate, end screen,
-   leaderboard updated. Click **Leaderboard** to show it.
+1. **Load Game → Scholar's mate** (demo button) → Load. Click the queen on h5, then f7: checkmate, end screen.
+   (Show the leaderboard in the console game: `chess.exe` → Leaderboard.)
 2. **Main Menu → Load Game → Promotion**. Click b7, then b8: the Q/R/B/N picker opens. Pick the Knight, then
    **Undo** to bring the pawn back.
 3. **Load → Castling**. Click the White king: g1 is marked. Click g1: the king and the h1 rook move together.

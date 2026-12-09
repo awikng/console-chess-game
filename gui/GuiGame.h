@@ -17,7 +17,7 @@
 #include "../Position.h"
 #include "../Player.h"
 
-enum class Screen { MENU, SETUP_FRIEND, SETUP_COMPUTER, SETUP_ONLINE, ONLINE_WAIT, PLAYING, GAME_OVER, LEADERBOARD };
+enum class Screen { MENU, SETUP_FRIEND, SETUP_COMPUTER, SETUP_ONLINE, ONLINE_WAIT, PLAYING, GAME_OVER };
 enum class Dialog {
     NONE, PROMOTION, CONFIRM_RESIGN, CONFIRM_DRAW, CONFIRM_NEW_GAME, CONFIRM_REMATCH, SAVE_FILE, LOAD_FILE
 };
@@ -49,7 +49,7 @@ private:
     Outcome outcome;
     std::string resultTitle;
     std::string resultDetail;
-    std::string leaderboardNote;
+    std::string leaderboardNote;    // only set when leaderboard.txt could not be written
 
     Position selected;              // the clicked piece
     std::vector<Position> targets;  // its legal moves
@@ -84,9 +84,6 @@ private:
     // ----- screens -----
     Screen screen;
     Dialog dialog;
-    Screen leaderboardReturn;       // where the leaderboard's Back button goes
-    std::vector<Player> ranking;
-    std::string rankingError;
     std::string setupError;
     std::string dialogError;
     std::string message;            // shown in the side panel
@@ -100,7 +97,6 @@ private:
     Button friendButton;            // main menu
     Button computerButton;
     Button menuLoadButton;
-    Button menuLeaderboardButton;
     Button onlineButton;
     Button exitButton;
     TextBox whiteNameBox;           // Play with Friend
@@ -134,9 +130,7 @@ private:
     std::vector<Button> demoButtons;      // quick picks in the Load dialog
     std::vector<std::string> demoFiles;
     Button playAgainButton;         // end screen
-    Button endLeaderboardButton;
     Button endMenuButton;
-    Button backButton;              // leaderboard
 
     // ----- chess actions (the same rules as the console Game) -----
     void startGame(const std::string& whiteName, const std::string& blackName);
@@ -156,7 +150,6 @@ private:
     bool boardMatches(const Board& target, const std::vector<std::string>& lines) const;
     void validateName(const std::string& name) const;
     void validateNames(const std::string& whiteName, const std::string& blackName) const;
-    void openLeaderboard(Screen returnTo);
     void openDialog(Dialog newDialog);
     void showMessage(const std::string& text, bool isError);
     Player& playerOf(Color color);
@@ -204,7 +197,6 @@ private:
     void handleOnlineWaitEvent(const sf::Event& event);
     void handleGameEvent(const sf::Event& event);
     void handleEndEvent(const sf::Event& event);
-    void handleLeaderboardEvent(const sf::Event& event);
     void handlePromotionEvent(const sf::Event& event);
     void handleConfirmEvent(const sf::Event& event);
     void handleFileEvent(const sf::Event& event);
@@ -232,7 +224,6 @@ private:
     void drawStatus(sf::RenderTarget& target, sf::FloatRect box) const;
     void drawMoveList(sf::RenderTarget& target, sf::FloatRect box) const;
     void drawEndScreen(sf::RenderTarget& target) const;
-    void drawLeaderboardScreen(sf::RenderTarget& target) const;
     void drawDialog(sf::RenderTarget& target) const;
     void drawDialogCard(sf::RenderTarget& target, sf::FloatRect card, const std::string& title) const;
     void drawPromotionDialog(sf::RenderTarget& target) const;

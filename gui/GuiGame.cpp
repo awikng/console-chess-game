@@ -92,15 +92,14 @@ GuiGame::GuiGame()
       computer(nullptr), network(nullptr), computerColor(Color::BLACK), turnStarted(false),
       connection(nullptr), hosting(false), onlineColor(Color::WHITE), drawOfferSent(false),
       drawOfferReceived(false), rematchOfferSent(false), rematchOfferReceived(false), rematchPossible(false),
-      screen(Screen::MENU), dialog(Dialog::NONE), leaderboardReturn(Screen::MENU),
+      screen(Screen::MENU), dialog(Dialog::NONE),
       messageIsError(false), historyScroll(0), chosenColor(Color::WHITE), chosenLevel(1),
       boardView(52.0f, 40.0f, 70.0f),
-      friendButton(sf::FloatRect(350, 244, 300, 46), "Play with Friend", ButtonStyle::PRIMARY),
-      computerButton(sf::FloatRect(350, 300, 300, 46), "Play with Computer", ButtonStyle::PRIMARY),
-      menuLoadButton(sf::FloatRect(350, 412, 300, 46), "Load Game"),
-      menuLeaderboardButton(sf::FloatRect(350, 468, 300, 46), "Leaderboard"),
-      onlineButton(sf::FloatRect(350, 356, 300, 46), "Play Online", ButtonStyle::PRIMARY),
-      exitButton(sf::FloatRect(350, 534, 300, 46), "Exit", ButtonStyle::DANGER),
+      friendButton(sf::FloatRect(350, 256, 300, 50), "Play with Friend", ButtonStyle::PRIMARY),
+      computerButton(sf::FloatRect(350, 316, 300, 50), "Play with Computer", ButtonStyle::PRIMARY),
+      menuLoadButton(sf::FloatRect(350, 436, 300, 50), "Load Game"),
+      onlineButton(sf::FloatRect(350, 376, 300, 50), "Play Online", ButtonStyle::PRIMARY),
+      exitButton(sf::FloatRect(350, 506, 300, 50), "Exit", ButtonStyle::DANGER),
       whiteNameBox(sf::FloatRect(330, 208, 340, 44), "one word, e.g. Owais", 12),
       blackNameBox(sf::FloatRect(330, 300, 340, 44), "one word, e.g. Haris", 12),
       friendStartButton(sf::FloatRect(330, 392, 340, 50), "Start Game", ButtonStyle::PRIMARY),
@@ -128,10 +127,8 @@ GuiGame::GuiGame()
       fileOkButton(sf::FloatRect(0, 0, 180, 46), "OK", ButtonStyle::PRIMARY),
       fileCancelButton(sf::FloatRect(0, 0, 180, 46), "Cancel"),
       promotionCancelButton(sf::FloatRect(0, 0, 180, 42), "Cancel"),
-      playAgainButton(sf::FloatRect(0, 0, 150, 48), "Play Again", ButtonStyle::PRIMARY),
-      endLeaderboardButton(sf::FloatRect(0, 0, 150, 48), "Leaderboard"),
-      endMenuButton(sf::FloatRect(0, 0, 150, 48), "Main Menu"),
-      backButton(sf::FloatRect((Ui::WIDTH - 200) / 2.0f, 590, 200, 48), "Back") {
+      playAgainButton(sf::FloatRect(0, 0, 180, 48), "Play Again", ButtonStyle::PRIMARY),
+      endMenuButton(sf::FloatRect(0, 0, 180, 48), "Main Menu") {
     boardView.setBoard(&board);
     sides[0] = new LocalPlayer();  // two people at this computer, until something else is chosen
     sides[1] = new LocalPlayer();
@@ -161,9 +158,8 @@ GuiGame::GuiGame()
 
     sf::FloatRect end = centeredCard(540, 250);
     float buttonY = end.top + end.height - 72;
-    playAgainButton.setBounds(sf::FloatRect(end.left + 30, buttonY, 150, 48));
-    endLeaderboardButton.setBounds(sf::FloatRect(end.left + 195, buttonY, 150, 48));
-    endMenuButton.setBounds(sf::FloatRect(end.left + 360, buttonY, 150, 48));
+    playAgainButton.setBounds(sf::FloatRect(end.left + 75, buttonY, 180, 48));
+    endMenuButton.setBounds(sf::FloatRect(end.left + 285, buttonY, 180, 48));
 }
 
 GuiGame::~GuiGame() {
@@ -501,7 +497,7 @@ void GuiGame::recordResultInLeaderboard() {
             table[blackName].addDraw();
         }
         fileManager.saveLeaderboard(table);
-        leaderboardNote = "Leaderboard updated.";
+        leaderboardNote = "";  // (the GUI has no leaderboard screen: the console game shows it)
     } catch (const FileException& e) {
         leaderboardNote = std::string("Leaderboard NOT updated: ") + e.what();
     }
@@ -590,18 +586,6 @@ void GuiGame::loadGame(const std::string& fileName) {
     turn = turnAfter;
     showMessage("Loaded " + fileName + " (" + std::to_string(played.size()) + " moves).", false);
     updateOutcome();
-}
-
-void GuiGame::openLeaderboard(Screen returnTo) {
-    leaderboardReturn = returnTo;
-    rankingError = "";
-    ranking.clear();
-    try {
-        ranking = fileManager.getRanking();  // OOP: STL — sorted with std::sort inside FileManager
-    } catch (const FileException& e) {
-        rankingError = e.what();
-    }
-    screen = Screen::LEADERBOARD;
 }
 
 void GuiGame::openDialog(Dialog newDialog) {
@@ -980,8 +964,6 @@ void GuiGame::handleEvent(const sf::Event& event) {
         handleGameEvent(event);
     } else if (screen == Screen::GAME_OVER) {
         handleEndEvent(event);
-    } else {
-        handleLeaderboardEvent(event);
     }
 }
 
@@ -1012,8 +994,6 @@ void GuiGame::handleMenuEvent(const sf::Event& event) {
         screen = Screen::SETUP_ONLINE;
     } else if (menuLoadButton.wasClicked()) {
         openDialog(Dialog::LOAD_FILE);
-    } else if (menuLeaderboardButton.wasClicked()) {
-        openLeaderboard(Screen::MENU);
     } else if (exitButton.wasClicked()) {
         quitRequested = true;
     }
@@ -1173,18 +1153,9 @@ void GuiGame::handleEndEvent(const sf::Event& event) {
         } else {
             startGame(white.getName(), black.getName());  // same players, same computer level
         }
-    } else if (endLeaderboardButton.wasClicked()) {
-        openLeaderboard(Screen::GAME_OVER);
     } else if (endMenuButton.wasClicked()) {
         leaveOnline();  // (does nothing when not online)
         screen = Screen::MENU;
-    }
-}
-
-void GuiGame::handleLeaderboardEvent(const sf::Event& event) {
-    sendEvent(screenWidgets(), event);
-    if (backButton.wasClicked() || isKey(event, sf::Keyboard::Escape)) {
-        screen = leaderboardReturn;
     }
 }
 
@@ -1373,7 +1344,7 @@ void GuiGame::updateHover() {
 
 std::vector<Widget*> GuiGame::screenWidgets() {
     if (screen == Screen::MENU) {
-        return {&friendButton, &computerButton, &onlineButton, &menuLoadButton, &menuLeaderboardButton, &exitButton};
+        return {&friendButton, &computerButton, &onlineButton, &menuLoadButton, &exitButton};
     }
     if (screen == Screen::SETUP_ONLINE) {
         return {&onlineNameBox, &hostIpBox, &hostButton, &joinButton, &onlineBackButton};
@@ -1392,9 +1363,9 @@ std::vector<Widget*> GuiGame::screenWidgets() {
         return {&undoButton, &saveButton, &loadButton, &newGameButton, &resignButton, &drawButton};
     }
     if (screen == Screen::GAME_OVER) {
-        return {&playAgainButton, &endLeaderboardButton, &endMenuButton};
+        return {&playAgainButton, &endMenuButton};
     }
-    return {&backButton};
+    return {};
 }
 
 std::vector<Widget*> GuiGame::dialogWidgets() {
@@ -1459,8 +1430,6 @@ void GuiGame::draw(sf::RenderTarget& target) const {
         drawGameScreen(target);
     } else if (screen == Screen::GAME_OVER) {
         drawEndScreen(target);
-    } else {
-        drawLeaderboardScreen(target);
     }
     if (dialog != Dialog::NONE) {
         drawDialog(target);
@@ -1480,13 +1449,12 @@ void GuiGame::drawMenuScreen(sf::RenderTarget& target) const {
         PieceArt::draw(target, row[i], sf::Vector2f(Ui::WIDTH / 2.0f + (i - 3.5f) * 62.0f, 172), 60);
     }
 
-    Ui::panel(target, sf::FloatRect(330, 226, 340, 372), Ui::PANEL);
+    Ui::panel(target, sf::FloatRect(330, 236, 340, 340), Ui::PANEL);
     // OOP: runtime polymorphism — window.draw(button) calls Button::draw (sf::Drawable::draw is virtual)
     target.draw(friendButton);
     target.draw(computerButton);
     target.draw(onlineButton);
     target.draw(menuLoadButton);
-    target.draw(menuLeaderboardButton);
     target.draw(exitButton);
 
     if (!menuMessage.empty()) {
@@ -1738,52 +1706,16 @@ void GuiGame::drawEndScreen(sf::RenderTarget& target) const {
     sf::Color titleColor = (outcome == Outcome::DRAW) ? Ui::TEXT : Ui::ACCENT;
     Ui::textCentered(target, resultTitle, sf::FloatRect(card.left, card.top + 22, card.width, 50), 38, titleColor, true);
     Ui::textCentered(target, resultDetail, sf::FloatRect(card.left, card.top + 82, card.width, 26), 19, Ui::TEXT);
-    bool noteIsError = leaderboardNote.find("NOT") != std::string::npos;
-    Ui::textCentered(target, leaderboardNote, sf::FloatRect(card.left, card.top + 116, card.width, 24), 15,
-                     noteIsError ? Ui::ERROR_TEXT : Ui::TEXT_DIM);
+    if (!leaderboardNote.empty()) {
+        Ui::textCentered(target, leaderboardNote, sf::FloatRect(card.left, card.top + 116, card.width, 24), 15,
+                         Ui::ERROR_TEXT);
+    }
     if (network != nullptr && !onlineNote.empty()) {
         Ui::textCentered(target, onlineNote, sf::FloatRect(card.left, card.top + 144, card.width, 24), 16, Ui::ACCENT,
                          true);
     }
     target.draw(playAgainButton);
-    target.draw(endLeaderboardButton);
     target.draw(endMenuButton);
-}
-
-void GuiGame::drawLeaderboardScreen(sf::RenderTarget& target) const {
-    Ui::textCentered(target, "Leaderboard", sf::FloatRect(0, 30, Ui::WIDTH, 60), 46, Ui::TEXT, true);
-    sf::FloatRect card(180, 106, 640, 464);
-    Ui::panel(target, card, Ui::PANEL);
-
-    if (!rankingError.empty()) {
-        Ui::textCentered(target, rankingError, sf::FloatRect(card.left, card.top + 40, card.width, 30), 16,
-                         Ui::ERROR_TEXT);
-    } else if (ranking.empty()) {
-        Ui::textCentered(target, "No finished games yet. Play one!",
-                         sf::FloatRect(card.left, card.top + 40, card.width, 30), 20, Ui::TEXT_DIM);
-    } else {
-        const float columns[6] = {card.left + 30, card.left + 90, card.left + 300, card.left + 385, card.left + 475,
-                                  card.left + 555};
-        const char* headings[6] = {"#", "Player", "Wins", "Losses", "Draws", "Games"};
-        for (int c = 0; c < 6; c++) {
-            Ui::text(target, headings[c], columns[c], card.top + 20, 17, Ui::ACCENT, true);
-        }
-        size_t shown = std::min(ranking.size(), static_cast<size_t>(14));
-        for (size_t i = 0; i < shown; i++) {
-            const Player& p = ranking[i];
-            float y = card.top + 56 + i * 28.0f;
-            if (i % 2 == 0) {
-                Ui::rect(target, sf::FloatRect(card.left + 12, y - 4, card.width - 24, 28), Ui::PANEL_LIGHT);
-            }
-            Ui::text(target, std::to_string(i + 1), columns[0], y, 17, Ui::TEXT_DIM);
-            Ui::text(target, p.getName(), columns[1], y, 17, Ui::TEXT, i == 0);
-            Ui::text(target, std::to_string(p.getWins()), columns[2], y, 17, Ui::TEXT);
-            Ui::text(target, std::to_string(p.getLosses()), columns[3], y, 17, Ui::TEXT);
-            Ui::text(target, std::to_string(p.getDraws()), columns[4], y, 17, Ui::TEXT);
-            Ui::text(target, std::to_string(p.getGamesPlayed()), columns[5], y, 17, Ui::TEXT);
-        }
-    }
-    target.draw(backButton);
 }
 
 void GuiGame::drawDialog(sf::RenderTarget& target) const {

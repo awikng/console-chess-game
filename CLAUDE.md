@@ -107,6 +107,8 @@ below was promised to the teacher. Do not rename, merge or drop any of them.** Y
 - Who decides the moves: abstract `Opponent` in `Bots.h` (`beginTurn`, `pollMove`, `movePlayed`, `cancelTurn`,
   `usesMouse`, `allowsUndo`, `describe`), with `LocalPlayer` and `Bot : public Opponent` next to it. GuiGame owns
   `Opponent* sides[2]` and treats every side the same way; mark with `// OOP:`.
+- The GUI has no leaderboard screen or button (removed on request); it still records every finished game in
+  `leaderboard.txt`, which the console game shows. The console leaderboard is the promised feature: keep it.
 - Online play (GUI only), all in `gui/Network.h/.cpp`: `NetMessage`/`Protocol` (text lines `HELLO <name>`,
   `MOVE e2 e4 [Q]`, `RESIGN`, `DRAW_OFFER/ACCEPT/DECLINE`, `REMATCH/REMATCH_ACCEPT/REMATCH_DECLINE`), `Connection`
   (`sf::TcpListener`/`sf::TcpSocket`, port 53000, non-blocking; join connects on a `std::async` thread with a 5 s
