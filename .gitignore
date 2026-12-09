@@ -71,6 +71,7 @@ Testing/
 # Build output (g++ / Code::Blocks / Visual Studio)
 chess
 run_tests
+run_network_tests
 bin/
 obj/
 .vs/

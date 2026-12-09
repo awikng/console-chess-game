@@ -50,7 +50,7 @@ into the exe, so this one file runs on any Windows 10/11 PC without MSYS2. Copy 
 the demo saves.
 
 **Screens:**
-- **Main menu:** Play with Friend, Play with Computer, Load Game, Leaderboard, Exit.
+- **Main menu:** Play with Friend, Play with Computer, Play Online, Load Game, Leaderboard, Exit.
 - **Play with Friend:** type both names (one word each, Tab switches box, Enter starts).
 - **Play with Computer:** type your name, pick your colour (White or Black) and the level (Easy, Medium, Hard).
   The computer plays as `EasyBot`, `MediumBot` or `HardBot`. These names are reserved: a person cannot use them,
@@ -65,6 +65,7 @@ the demo saves.
   board. **Undo** takes back the computer's reply and your move, so it is your turn again. **Draw**: the
   computer accepts only if it is behind on material. Loading a save that has a computer player continues the game
   against that computer.
+- **Play Online:** two laptops play against each other over the network (see *Play online* below).
 - **End:** shows the result (checkmate, stalemate, resignation, draw) and updates the leaderboard (computer
   players are on it too).
 - **Leaderboard:** players sorted by wins.
@@ -79,12 +80,74 @@ The window can be resized or maximised (e.g. on a projector). Everything is draw
 | `BoardView` (`BoardView.h`) | `: public sf::Drawable`. Draws a `Board` (squares, coordinates, highlights, pieces) with `window.draw(boardView)` and turns clicks into squares |
 | `PieceArt` (`Ui.h`) | draws our own pieces from simple shapes, once, into 12 textures at startup (static members, no image files) |
 | `Ui` (`Ui.h`) | fonts, colours, text and rounded-panel helpers (static members) |
-| `GuiGame` (`GuiGame.h`) | screens, dialogs, turns and the computer opponent; owns a `Board` and a `History<Move>`, works with two `Player`s and a `Bot*` |
+| `GuiGame` (`GuiGame.h`) | screens, dialogs and turns; owns a `Board`, a `History<Move>` and two `Opponent*` sides (who decides each side's moves), works with two `Player`s |
+| `NetMessage`, `Protocol` (`Network.h`) | the online messages, one line of text each, written and read (`Protocol::parse`) |
+| `Connection` (`Network.h`) | one TCP connection: Host (`sf::TcpListener`) or Join (`sf::TcpSocket`), never blocks the window |
+| `NetworkPlayer` (`Network.h`) | `: public Opponent`. The person on the other laptop: receives their moves (checked with our legal move generator) and sends ours |
 | `Platform.h/.cpp` (helper) | the only file that includes `<windows.h>`: reads the font built into the exe, shows an error box |
 
 The font is **DejaVu Sans** (`assets/`, free licence in `assets/LICENSE-DejaVu.txt`). `gui/chess_gui.rc` builds
 it and the app icon into the exe. The pieces and the icon are our own drawings. The GUI files are in their own
 folder so that `g++ *.cpp` in the root still builds only the console game.
+
+### Who decides the moves: `Opponent`
+
+Every side of a game is an **`Opponent*`** (abstract class in `Bots.h`). The game loop treats all of them the
+same way: when a turn begins it calls `beginTurn()`, and every frame it asks `pollMove()` whether a move is ready.
+
+| Class | `: public Opponent` | How its move arrives |
+|---|---|---|
+| `LocalPlayer` | `Bots.h` | the person at this computer clicks it (`usesMouse()` is true) |
+| `Bot` → `EasyBot`, `MediumBot`, `HardBot` | `Bots.h` | worked out on a second thread (`std::async`) on its own copy of the board |
+| `NetworkPlayer` | `gui/Network.h` | a `MOVE` message from the other laptop, checked against our legal moves |
+
+So *Play with Friend* is `LocalPlayer` + `LocalPlayer`, *Play with Computer* is `LocalPlayer` + a `Bot`, and
+*Play Online* is `LocalPlayer` + `NetworkPlayer`. `allowsUndo()` is false only for `NetworkPlayer`.
+
+---
+
+## Play online
+
+Two laptops, each running `chess_gui.exe`. Uses SFML's Network module (TCP, port **53000**).
+
+1. **Both laptops on the same network** (the same Wi-Fi, or one cable).
+2. Laptop 1: **Play Online** → type your name → **Host Game**. The screen shows this laptop's IP address, for
+   example `192.168.1.5`, and *"Waiting for opponent..."* (Cancel goes back). The host plays **White**.
+3. Laptop 2: **Play Online** → type your name and the host's IP → **Join Game**. It gives up after 5 seconds
+   with a clear message if the host cannot be reached. The joiner plays **Black**.
+4. Play. While it is the other player's turn, the panel shows *"Opponent's turn - waiting for ..."* and the board
+   is locked. **Resign** and **Draw** work as usual (the other laptop is asked to accept the draw). **Undo**,
+   **Save** and **Load** are off in online games.
+5. After the game, **Rematch** asks the other player for another game, with the colours swapped.
+
+If one laptop closes the game or loses the connection, the other shows **"Opponent disconnected"** and goes back
+to the menu. Every move that arrives is checked with our own legal move generator; an illegal one ends the
+connection (*"Connection closed: opponent sent an invalid move"*).
+
+**Windows Firewall:** the first time you click Host Game, Windows asks whether `chess_gui.exe` may use the
+network. Tick **Private networks** and click **Allow** (only the host needs this). If you clicked Cancel by
+mistake: *Windows Security → Firewall & network protection → Allow an app through firewall* → `chess_gui.exe` →
+tick *Private*. Also make sure Windows calls your Wi-Fi a *Private* network (Settings → Network → Wi-Fi →
+your network → Private).
+
+**Tips:**
+- **University / public Wi-Fi** often stops laptops from seeing each other ("client isolation"), so Join fails.
+  Easy fix: turn on the **mobile hotspot** of one phone (or of the host laptop: Settings → Network → Mobile
+  hotspot) and connect both laptops to it.
+- **Different networks / different cities:** install a free virtual LAN tool such as **Radmin VPN** or
+  **Tailscale** on both laptops and join the same network in it. Then use the IP address that tool shows for
+  the host (Radmin VPN: `26.x.x.x`, Tailscale: `100.x.x.x`) instead of the Wi-Fi address.
+- Trying it on **one laptop**: start `chess_gui.exe` twice, host in one window and join `127.0.0.1` in the other.
+
+The protocol is plain text, one message per line:
+
+| Message | Meaning |
+|---|---|
+| `HELLO Owais` | first message from both sides: the player's name |
+| `MOVE e2 e4` / `MOVE e7 e8 Q` | a move (the letter only for a promotion: Q, R, B or N) |
+| `RESIGN` | I give up |
+| `DRAW_OFFER`, `DRAW_ACCEPT`, `DRAW_DECLINE` | draw offer and answer |
+| `REMATCH`, `REMATCH_ACCEPT`, `REMATCH_DECLINE` | another game after this one, colours swapped |
 
 ---
 
@@ -146,6 +209,9 @@ Good things to show the examiner:
    behind). **Save** as `vsbot.txt`, **New Game**, then **Load** `vsbot.txt`: the game continues against HardBot.
 6. Resize the window to a strange shape and keep clicking: the board scales and clicks still land on the right
    squares.
+7. **Play Online** (two laptops on the phone hotspot, or two windows on one laptop joining `127.0.0.1`): Host on
+   one, Join on the other, play a few moves and point out *"Opponent's turn"*. Offer a draw to show the other
+   side being asked. Close one window: the other shows *"Opponent disconnected"*.
 
 ---
 
@@ -186,7 +252,15 @@ game and shown sorted by wins.
 - the computer opponents: 50 bot-vs-bot games played to the end with only legal moves, HardBot finding
   mate in 1, keeping its queen safe, and choosing a move in under 2 seconds.
 
-Run them from the repo root:
+`tests/test_network.cpp` is a second test program (66 checks) for online play. It needs SFML, so it is built
+separately (`run_network_tests.exe`), and the 93 engine tests above still build without SFML:
+- reading and writing every protocol message, and refusing broken ones (`MOVE e2 e9`, `MOVE e7 e8 K`, `CHAT hi`, ...).
+- a real host + join on `127.0.0.1` inside the test program (no window): names exchanged, `MOVE e2 e4` /
+  `MOVE e7 e5` sent both ways, draw offer/decline/accept, resign, rematch decline/accept.
+- an illegal move (`MOVE e8 e1`), a broken line and a move sent out of turn all close the connection, and the
+  other side sees the disconnect. Joining when nobody hosts fails with a message, and `update()` never blocks.
+
+Run them from the repo root (the network tests run too if SFML is installed):
 ```
 build_tests.bat          (Windows)
 sh build_tests.sh        (Linux / Git Bash)
@@ -222,16 +296,17 @@ and every class begins at a banner like this:
 | `Game.h` / `.cpp` | `Game` |
 | `Exceptions.h` | `InvalidMoveException`, `InvalidInputException`, `FileException` (header only: each is tiny) |
 | `Templates.h` | `History<T>`, `getInput<T>` (with `readLine()` and `askYesNo()`) (header only: templates must be) |
-| `Bots.h` / `.cpp` | `Bot`, `EasyBot`, `MediumBot`, `HardBot` |
+| `Bots.h` / `.cpp` | `Opponent`, `LocalPlayer`, `Bot`, `EasyBot`, `MediumBot`, `HardBot` (who decides the moves) |
 | `Console.h` / `.cpp` | `Console` (coloured text) |
 | `main.cpp` | `main()` of the console game |
 | `gui/Widgets.h` / `.cpp` | `Widget`, `Button`, `TextBox` |
 | `gui/Ui.h` / `.cpp` | `Ui`, `PieceArt` |
 | `gui/BoardView.h` / `.cpp` | `BoardView` |
 | `gui/GuiGame.h` / `.cpp` | `GuiGame` |
+| `gui/Network.h` / `.cpp` | `NetMessage`, `Protocol`, `Connection`, `NetworkPlayer` (online play) |
 | `gui/Platform.h` / `.cpp` | helper functions, the only code that includes `<windows.h>` |
 | `gui/IconData.h`, `gui/main_gui.cpp` | the window icon bytes; `main()` of the graphical version |
-| `tests/` | the automated tests (their own `main()`) |
+| `tests/` | the automated tests (their own `main()`; `test_network.cpp` is a separate program) |
 
 ### Classes
 
@@ -250,8 +325,12 @@ and every class begins at a banner like this:
 | `FileManager` | save/load game, leaderboard (`std::map`, `std::sort`) |
 | `InvalidMoveException`, `InvalidInputException`, `FileException` | `: public std::exception`, caught in Game so play continues |
 | `Console` (extra) | colours: `SetConsoleTextAttribute` on Windows, ANSI codes elsewhere |
-| `Bot` (abstract, extra) | computer opponent: pure virtual `chooseMove(const Board&, Color)`; uses Board's own legal move generator |
+| `Opponent` (abstract, extra) | who decides one side's moves: pure virtual `beginTurn()`, `pollMove()`, `describe()`; virtual destructor |
+| `LocalPlayer` (extra) | `: public Opponent`. The person at this computer (moves come from the mouse) |
+| `Bot` (abstract, extra) | `: public Opponent`. Computer opponent: pure virtual `chooseMove(const Board&, Color)`, run on a second thread; uses Board's own legal move generator |
 | `EasyBot`, `MediumBot`, `HardBot` (extra) | `: public Bot`. Easy: random legal move. Medium: 1-move look-ahead (captures, checks, no hanging pieces). Hard: minimax + alpha-beta, depth 4 within 1.5 s, material + piece-square evaluation |
+| `NetworkPlayer` (extra, `gui/Network.h`) | `: public Opponent`. The player on the other laptop; every received move is checked with `Board::generateLegalMoves()` |
+| `Protocol`, `Connection` (extra, `gui/Network.h`) | online messages (static members) and one TCP connection (`sf::TcpListener`, `sf::TcpSocket`, non-blocking) |
 | `getInput<T>` (extra, in `Templates.h`) | `template <class T> T getInput(prompt)`: safe input that never leaves `cin` broken |
 
 Where to find each concept:

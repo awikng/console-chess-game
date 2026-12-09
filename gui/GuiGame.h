@@ -1,13 +1,13 @@
 #ifndef GUI_GUIGAME_H
 #define GUI_GUIGAME_H
 
-#include <future>
 #include <string>
 #include <vector>
 
 #include <SFML/Graphics.hpp>
 
 #include "BoardView.h"
+#include "Network.h"
 #include "Widgets.h"
 
 #include "../Board.h"
@@ -17,13 +17,15 @@
 #include "../Position.h"
 #include "../Player.h"
 
-enum class Screen { MENU, SETUP_FRIEND, SETUP_COMPUTER, PLAYING, GAME_OVER, LEADERBOARD };
-enum class Dialog { NONE, PROMOTION, CONFIRM_RESIGN, CONFIRM_DRAW, CONFIRM_NEW_GAME, SAVE_FILE, LOAD_FILE };
+enum class Screen { MENU, SETUP_FRIEND, SETUP_COMPUTER, SETUP_ONLINE, ONLINE_WAIT, PLAYING, GAME_OVER, LEADERBOARD };
+enum class Dialog {
+    NONE, PROMOTION, CONFIRM_RESIGN, CONFIRM_DRAW, CONFIRM_NEW_GAME, CONFIRM_REMATCH, SAVE_FILE, LOAD_FILE
+};
 enum class Outcome { ONGOING, WHITE_WINS, BLACK_WINS, DRAW };
 
 // The graphical version of the game (SFML). The chess rules all come from the same classes the console
 // version uses (Board, the pieces, Move, History, Player, FileManager, and the Bots); this class only adds
-// the window, mouse clicks and drawing.
+// the window, mouse clicks and drawing. Online play comes from Network.h (Connection, NetworkPlayer).
 class GuiGame {
 private:
     // ----- window -----
@@ -54,18 +56,30 @@ private:
     Position promotionFrom;         // a pawn move waiting for the promotion choice
     Position promotionTo;
 
-    // ----- computer opponent -----
-    bool vsComputer;
+    // ----- who decides the moves -----
+    // OOP: runtime polymorphism — each side is an Opponent*: a LocalPlayer (the mouse), a Bot (EasyBot,
+    // MediumBot or HardBot) or a NetworkPlayer. The game loop treats all three the same way.
+    Opponent* sides[2];             // [0] = White, [1] = Black; made with new, owned (deleted) by GuiGame
+    Bot* computer;                  // the same object as one of sides[] when playing the computer, else nullptr
+    NetworkPlayer* network;         // the same object as one of sides[] when playing online, else nullptr
     Color computerColor;
-    int computerLevel;              // 0 = Easy, 1 = Medium, 2 = Hard
-    // OOP: runtime polymorphism — an EasyBot, MediumBot or HardBot used through a Bot* (made with new)
-    Bot* bot;
-    Board botBoard;                 // a copy of the position for the computer to think on
-    // The computer's answer, worked out on a second thread so the window never freezes.
-    // (Declared after botBoard, so it is destroyed first: the thread is finished before botBoard goes.)
-    std::future<Move> botMove;
-    bool botThinking;
-    sf::Clock thinkClock;
+    bool turnStarted;               // has beginTurn() been called for the current turn?
+    sf::Clock turnClock;            // how long the current turn has been running (for the "..." dots)
+
+    // ----- online -----
+    Connection* connection;                     // made with new when hosting/joining, else nullptr
+    std::vector<Connection*> closingConnections;// cancelled while still connecting: deleted once that ends
+    bool hosting;                               // ONLINE_WAIT screen: host (true) or join (false)
+    std::string hostAddressText;                // this PC's IP, shown while hosting
+    std::string joinAddressText;                // the host's IP, shown while joining
+    Color onlineColor;                          // the colour WE play online
+    bool drawOfferSent;
+    bool drawOfferReceived;                     // shown as soon as no other dialog is open
+    bool rematchOfferSent;
+    bool rematchOfferReceived;
+    bool rematchPossible;                       // false once the other player has left
+    std::string onlineNote;                     // end screen: rematch news
+    std::string menuMessage;                    // main menu: e.g. "Opponent disconnected"
 
     // ----- screens -----
     Screen screen;
@@ -87,6 +101,7 @@ private:
     Button computerButton;
     Button menuLoadButton;
     Button menuLeaderboardButton;
+    Button onlineButton;
     Button exitButton;
     TextBox whiteNameBox;           // Play with Friend
     TextBox blackNameBox;
@@ -98,6 +113,12 @@ private:
     std::vector<Button> levelButtons;
     Button computerStartButton;
     Button computerBackButton;
+    TextBox onlineNameBox;          // Play Online
+    TextBox hostIpBox;
+    Button hostButton;
+    Button joinButton;
+    Button onlineBackButton;
+    Button cancelOnlineButton;      // waiting for the other computer
     Button undoButton;              // side panel
     Button saveButton;
     Button loadButton;
@@ -141,15 +162,30 @@ private:
     Player& playerOf(Color color);
     const Player& playerOf(Color color) const;
 
-    // ----- computer opponent -----
+    // ----- who decides the moves -----
+    void setSides(Opponent* whiteSide, Opponent* blackSide);
+    void deleteSides();
+    Opponent* sideOf(Color color) const;
+    bool isMouseTurn() const;       // is it the turn of a person at THIS computer?
+    void updateTurn();
+    void offerDrawToComputer();
     void playAgainstComputer(int level, Color side);
     void playAgainstFriend();
     void chooseOpponentFromNames(const std::string& whiteName, const std::string& blackName);
-    bool isComputerTurn() const;
-    void updateComputer();
-    void startComputerMove();
-    void finishComputerMove();
-    void waitForComputer();
+
+    // ----- online -----
+    void startHosting();
+    void startJoining();
+    void startOnlineGame(const std::string& myName, const std::string& otherName, Color myColor);
+    void startRematch();
+    void offerOrAcceptRematch();
+    void leaveOnline();
+    void retireConnection();
+    void deleteClosedConnections();
+    void updateOnline();
+    void updateOnlineWait();
+    void handleNetEvent(NetEvent event);
+    void returnToMenuWithError(const std::string& text);
 
     // ----- window -----
     void openWindow();
@@ -164,6 +200,8 @@ private:
     void handleMenuEvent(const sf::Event& event);
     void handleFriendSetupEvent(const sf::Event& event);
     void handleComputerSetupEvent(const sf::Event& event);
+    void handleOnlineSetupEvent(const sf::Event& event);
+    void handleOnlineWaitEvent(const sf::Event& event);
     void handleGameEvent(const sf::Event& event);
     void handleEndEvent(const sf::Event& event);
     void handleLeaderboardEvent(const sf::Event& event);
@@ -185,6 +223,9 @@ private:
     void drawMenuScreen(sf::RenderTarget& target) const;
     void drawFriendSetupScreen(sf::RenderTarget& target) const;
     void drawComputerSetupScreen(sf::RenderTarget& target) const;
+    void drawOnlineSetupScreen(sf::RenderTarget& target) const;
+    void drawOnlineWaitScreen(sf::RenderTarget& target) const;
+    void drawError(sf::RenderTarget& target, const std::string& text, sf::FloatRect box) const;
     void drawTitle(sf::RenderTarget& target, const std::string& title) const;
     void drawGameScreen(sf::RenderTarget& target) const;
     void drawPlayerCard(sf::RenderTarget& target, Color side, float y) const;
@@ -204,10 +245,10 @@ public:
     static int gamesFinished;
 
     GuiGame();
-    // OOP: destructor — waits for a computer move still being worked out, then deletes the Bot
+    // OOP: destructor — deletes both sides (a Bot first finishes its thinking) and the network connection
     ~GuiGame();
 
-    // Owns a Bot* and a thread result, so copying it makes no sense
+    // Owns the sides and the connection (raw pointers), so copying it makes no sense
     GuiGame(const GuiGame&) = delete;
     GuiGame& operator=(const GuiGame&) = delete;
 

@@ -14,10 +14,10 @@ below was promised to the teacher. Do not rename, merge or drop any of them.** Y
 - Must compile with BOTH: `g++ -std=c++17 -Wall -Wextra -o chess *.cpp` (Code::Blocks / Linux) and Visual Studio 2022.
 - Related classes are grouped into one `.h` + one `.cpp`, all in the repo root (flat — easy to add to a VS /
   Code::Blocks project): `Position.h/.cpp` (Position, Move), `Pieces.h/.cpp` (Piece … Queen), `Bots.h/.cpp`
-  (Bot … HardBot), `Exceptions.h` (the 3 exceptions, header only), `Templates.h` (`History<T>`, `getInput<T>`,
+  (Opponent, LocalPlayer, Bot … HardBot), `Exceptions.h` (the 3 exceptions, header only), `Templates.h` (`History<T>`, `getInput<T>`,
   header only), and one file pair each for Board, Player, FileManager, Game, Console; `main.cpp`.
   `gui/` groups the same way: `Widgets.h/.cpp` (Widget, Button, TextBox), `Ui.h/.cpp` (Ui, PieceArt), BoardView,
-  GuiGame, Platform. Each grouped file starts with a comment listing its classes; every class begins at a
+  GuiGame, Platform, `Network.h/.cpp` (NetMessage, Protocol, Connection, NetworkPlayer). Each grouped file starts with a comment listing its classes; every class begins at a
   `// ====...` banner with its name. Keep new classes in this scheme.
 - Code must be **student-readable**: short functions, clear names, no clever tricks, no lambdas-inside-lambdas,
   no smart-pointer gymnastics (the proposal promises raw `new`/`delete` + destructors).
@@ -104,6 +104,17 @@ below was promised to the teacher. Do not rename, merge or drop any of them.** Y
   player names `EasyBot`/`MediumBot`/`HardBot` are reserved (refused at name entry, any letter case); a loaded
   save with exactly one of them resumes against that bot. Undo vs computer takes back two plies; it accepts a draw
   only if it is behind on material.
+- Who decides the moves: abstract `Opponent` in `Bots.h` (`beginTurn`, `pollMove`, `movePlayed`, `cancelTurn`,
+  `usesMouse`, `allowsUndo`, `describe`), with `LocalPlayer` and `Bot : public Opponent` next to it. GuiGame owns
+  `Opponent* sides[2]` and treats every side the same way; mark with `// OOP:`.
+- Online play (GUI only), all in `gui/Network.h/.cpp`: `NetMessage`/`Protocol` (text lines `HELLO <name>`,
+  `MOVE e2 e4 [Q]`, `RESIGN`, `DRAW_OFFER/ACCEPT/DECLINE`, `REMATCH/REMATCH_ACCEPT/REMATCH_DECLINE`), `Connection`
+  (`sf::TcpListener`/`sf::TcpSocket`, port 53000, non-blocking; join connects on a `std::async` thread with a 5 s
+  timeout) and `NetworkPlayer : public Opponent` (every received move is checked with `generateLegalMoves`; an
+  illegal one closes the connection). Host plays White, joiner Black, colours swap on rematch. No undo/save/load
+  online; a dropped connection shows "Opponent disconnected" and returns to the menu. `build_gui.bat` links
+  `-lsfml-network-s`. `tests/test_network.cpp` is a separate test program (host + join on 127.0.0.1, port 53001)
+  built by its own step in `build_tests.bat`, so the engine tests never need SFML.
 - Assets: font DejaVu Sans in `assets/` with `assets/LICENSE-DejaVu.txt`, built into the exe via
   `gui/chess_gui.rc` (RCDATA) and read back in `gui/Platform.cpp` (the only file that includes `<windows.h>`).
   Pieces are our own shape drawings (`PieceArt`, in `gui/Ui.h`); no copyrighted sprite sets or fonts.

@@ -1,14 +1,18 @@
 #ifndef BOTS_H
 #define BOTS_H
 
-// Bots.h - the computer opponents.
+// Bots.h - who decides the moves.
 // Classes in this file (each one starts at a banner below):
-//   Bot        abstract base class: pure virtual chooseMove()
-//   EasyBot    : public Bot   (random legal move)
-//   MediumBot  : public Bot   (looks one move ahead)
-//   HardBot    : public Bot   (minimax + alpha-beta)
+//   Opponent      abstract base class: whoever decides the moves of one side
+//   LocalPlayer   : public Opponent   (the person at this computer, using the mouse)
+//   Bot           : public Opponent   (the computer; abstract: pure virtual chooseMove())
+//   EasyBot       : public Bot        (random legal move)
+//   MediumBot     : public Bot        (looks one move ahead)
+//   HardBot       : public Bot        (minimax + alpha-beta)
+// (NetworkPlayer, a player on another computer, is the third kind of Opponent: see gui/Network.h.)
 
 #include <chrono>
+#include <future>
 #include <random>
 #include <string>
 #include <vector>
@@ -18,20 +22,87 @@
 #include "Pieces.h"
 
 // =============================================================================================
+//  Opponent
+// =============================================================================================
+
+// Whoever decides the moves of one side of the board. The graphical game keeps one Opponent* per colour
+// and asks it every frame "do you have a move yet?", without knowing which kind it is:
+//   LocalPlayer   - the person at this computer (moves come from mouse clicks)
+//   Bot           - the computer (thinks on a second thread)
+//   NetworkPlayer - a person on another computer (moves arrive over the network, gui/Network.h)
+// OOP: abstract class — beginTurn(), pollMove() and describe() are pure virtual
+class Opponent {
+public:
+    // OOP: virtual destructor — opponents are deleted through Opponent* pointers
+    virtual ~Opponent();
+
+    // It is now this side's turn. 'board' is the real board; it may only be read during this call.
+    // OOP: pure virtual function — every kind of opponent starts its turn its own way
+    virtual void beginTurn(const Board& board, Color side) = 0;
+
+    // Called every frame while it is this side's turn. Returns true (once) when 'move' holds the chosen
+    // move (from, to and promotion). Never waits: if the move is not ready yet it returns false.
+    virtual bool pollMove(Move& move) = 0;
+
+    // Every move that is played on the board, by either side. Default: nothing to do.
+    // (A NetworkPlayer overrides it to send OUR moves to the other computer.)
+    virtual void movePlayed(const Move& move, Color by);
+
+    // Stop working on a move (the game ended, a move was undone, or the game was left). Default: nothing.
+    virtual void cancelTurn();
+
+    virtual bool usesMouse() const;   // true only for the person at this computer. Default: false
+    virtual bool allowsUndo() const;  // may moves be taken back in this game? Default: true
+
+    // A word for the player card: "" (a person here), "computer" or "online"
+    virtual std::string describe() const = 0;
+};
+
+// =============================================================================================
+//  LocalPlayer
+// =============================================================================================
+
+// The person sitting at this computer. Their moves come from mouse clicks: GuiGame turns a click on a
+// highlighted square into a move straight away, so pollMove() never has anything to hand over.
+// OOP: single inheritance — a LocalPlayer is an Opponent
+class LocalPlayer : public Opponent {
+public:
+    // OOP: function overriding — the local player's version of each Opponent function
+    void beginTurn(const Board& board, Color side) override;
+    bool pollMove(Move& move) override;
+    bool usesMouse() const override;
+    std::string describe() const override;
+};
+
+// =============================================================================================
 //  Bot
 // =============================================================================================
 
-// A computer opponent. Every kind of bot chooses its move in its own way.
+// A computer opponent. Every kind of bot chooses its move in its own way (chooseMove).
+// As an Opponent it thinks on a SECOND thread (std::async), so a window using it never freezes.
+// OOP: single inheritance — a Bot is an Opponent
 // OOP: abstract class — chooseMove() is pure virtual, so only real bots (Easy, Medium, Hard) can exist
-class Bot {
+class Bot : public Opponent {
+private:
+    Board* thinkBoard;                 // the bot's own copy of the position (made with new on its first turn)
+    std::future<Move> answer;          // the move being worked out on the other thread
+    std::chrono::steady_clock::time_point turnStart;
+
 protected:
     // All legal moves for 'side', straight from Board::generateLegalMoves() (our perft-tested
     // generator). A bot always promotes to a Queen, so the R/B/N promotion moves are left out.
     static std::vector<Move> legalMoves(Board& board, Color side);
 
 public:
-    // OOP: virtual destructor — bots are used through Bot* pointers
+    Bot();
+
+    // OOP: virtual destructor — bots are used through Bot* / Opponent* pointers.
+    // Call cancelTurn() before deleting a bot that may still be thinking.
     virtual ~Bot();
+
+    // Owns a Board and a running thread, so a Bot cannot be copied
+    Bot(const Bot&) = delete;
+    Bot& operator=(const Bot&) = delete;
 
     // Picks a move for 'side'. The returned Move has only from, to and promotion filled in; play it
     // with board.movePiece(move.getFrom(), move.getTo(), move.getPromotion()).
@@ -41,6 +112,15 @@ public:
     virtual Move chooseMove(const Board& board, Color side) = 0;
 
     virtual std::string getName() const = 0;  // "Easy", "Medium" or "Hard"
+
+    // As an Opponent: copy the position and start chooseMove() on a second thread
+    // OOP: function overriding — the Bot's version of the Opponent functions
+    void beginTurn(const Board& board, Color side) override;
+    // True once the thread is done AND 0.6 s have passed (so a person sees their own move land first).
+    // Passes on an InvalidMoveException from chooseMove().
+    bool pollMove(Move& move) override;
+    void cancelTurn() override;  // waits until the thread is finished and throws its answer away
+    std::string describe() const override;
 };
 
 // =============================================================================================

@@ -1,16 +1,97 @@
-// Bots.cpp - the code of the computer opponents declared in Bots.h:
-//   Bot, EasyBot, MediumBot, HardBot
+// Bots.cpp - the code of the classes declared in Bots.h (who decides the moves):
+//   Opponent, LocalPlayer, Bot, EasyBot, MediumBot, HardBot
 
 #include <algorithm>
+#include <functional>
 
 #include "Bots.h"
 #include "Exceptions.h"
 
 // =============================================================================================
+//  Opponent
+// =============================================================================================
+
+Opponent::~Opponent() {}
+
+void Opponent::movePlayed(const Move&, Color) {}
+
+void Opponent::cancelTurn() {}
+
+bool Opponent::usesMouse() const {
+    return false;
+}
+
+bool Opponent::allowsUndo() const {
+    return true;
+}
+
+// =============================================================================================
+//  LocalPlayer
+// =============================================================================================
+
+void LocalPlayer::beginTurn(const Board&, Color) {}
+
+// The person's move is played straight from the mouse click, so there is never one waiting here
+bool LocalPlayer::pollMove(Move&) {
+    return false;
+}
+
+bool LocalPlayer::usesMouse() const {
+    return true;
+}
+
+std::string LocalPlayer::describe() const {
+    return "";
+}
+
+// =============================================================================================
 //  Bot
 // =============================================================================================
 
-Bot::~Bot() {}
+Bot::Bot() : thinkBoard(nullptr) {}
+
+Bot::~Bot() {
+    cancelTurn();
+    delete thinkBoard;  // deleting nullptr is allowed and does nothing
+}
+
+// The bot gets its own copy of the position (thinkBoard), so the two threads never touch the same Board.
+// While it thinks, the game must not change any pieces (the window locks the board and the buttons).
+void Bot::beginTurn(const Board& board, Color side) {
+    cancelTurn();
+    if (thinkBoard == nullptr) {
+        thinkBoard = new Board();
+    }
+    thinkBoard->copyPositionFrom(board);
+    turnStart = std::chrono::steady_clock::now();
+    // OOP: runtime polymorphism — chooseMove runs EasyBot's, MediumBot's or HardBot's version
+    answer = std::async(std::launch::async, &Bot::chooseMove, this, std::cref(*thinkBoard), side);
+}
+
+bool Bot::pollMove(Move& move) {
+    if (!answer.valid()) {
+        return false;
+    }
+    // wait_for(0) only LOOKS whether the answer is there; it never blocks
+    bool ready = answer.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+    bool shownLongEnough = std::chrono::steady_clock::now() - turnStart >= std::chrono::milliseconds(600);
+    if (!ready || !shownLongEnough) {
+        return false;
+    }
+    move = answer.get();  // passes on an exception thrown on the other thread
+    return true;
+}
+
+void Bot::cancelTurn() {
+    if (answer.valid()) {
+        answer.wait();
+        answer = std::future<Move>();
+    }
+}
+
+std::string Bot::describe() const {
+    return "computer";
+}
 
 std::vector<Move> Bot::legalMoves(Board& board, Color side) {
     std::vector<Move> all = board.generateLegalMoves(side);  // the one and only move generator

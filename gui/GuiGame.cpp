@@ -89,15 +89,18 @@ GuiGame::GuiGame()
     : handCursorShown(false), quitRequested(false),
       white("White", Color::WHITE), black("Black", Color::BLACK),
       turn(Color::WHITE), outcome(Outcome::ONGOING),
-      vsComputer(false), computerColor(Color::BLACK), computerLevel(0), bot(nullptr), botThinking(false),
+      computer(nullptr), network(nullptr), computerColor(Color::BLACK), turnStarted(false),
+      connection(nullptr), hosting(false), onlineColor(Color::WHITE), drawOfferSent(false),
+      drawOfferReceived(false), rematchOfferSent(false), rematchOfferReceived(false), rematchPossible(false),
       screen(Screen::MENU), dialog(Dialog::NONE), leaderboardReturn(Screen::MENU),
       messageIsError(false), historyScroll(0), chosenColor(Color::WHITE), chosenLevel(1),
       boardView(52.0f, 40.0f, 70.0f),
-      friendButton(sf::FloatRect(350, 250, 300, 50), "Play with Friend", ButtonStyle::PRIMARY),
-      computerButton(sf::FloatRect(350, 310, 300, 50), "Play with Computer", ButtonStyle::PRIMARY),
-      menuLoadButton(sf::FloatRect(350, 370, 300, 50), "Load Game"),
-      menuLeaderboardButton(sf::FloatRect(350, 430, 300, 50), "Leaderboard"),
-      exitButton(sf::FloatRect(350, 500, 300, 50), "Exit", ButtonStyle::DANGER),
+      friendButton(sf::FloatRect(350, 244, 300, 46), "Play with Friend", ButtonStyle::PRIMARY),
+      computerButton(sf::FloatRect(350, 300, 300, 46), "Play with Computer", ButtonStyle::PRIMARY),
+      menuLoadButton(sf::FloatRect(350, 412, 300, 46), "Load Game"),
+      menuLeaderboardButton(sf::FloatRect(350, 468, 300, 46), "Leaderboard"),
+      onlineButton(sf::FloatRect(350, 356, 300, 46), "Play Online", ButtonStyle::PRIMARY),
+      exitButton(sf::FloatRect(350, 534, 300, 46), "Exit", ButtonStyle::DANGER),
       whiteNameBox(sf::FloatRect(330, 208, 340, 44), "one word, e.g. Owais", 12),
       blackNameBox(sf::FloatRect(330, 300, 340, 44), "one word, e.g. Haris", 12),
       friendStartButton(sf::FloatRect(330, 392, 340, 50), "Start Game", ButtonStyle::PRIMARY),
@@ -107,6 +110,12 @@ GuiGame::GuiGame()
       playBlackButton(sf::FloatRect(504, 274, 196, 42), "Black"),
       computerStartButton(sf::FloatRect(300, 478, 400, 50), "Start Game", ButtonStyle::PRIMARY),
       computerBackButton(sf::FloatRect(300, 540, 400, 42), "Back"),
+      onlineNameBox(sf::FloatRect(300, 184, 400, 44), "one word, e.g. Owais", 12),
+      hostIpBox(sf::FloatRect(300, 386, 400, 44), "the host's IP, e.g. 192.168.1.5", 40),
+      hostButton(sf::FloatRect(300, 274, 400, 46), "Host Game (you play White)", ButtonStyle::PRIMARY),
+      joinButton(sf::FloatRect(300, 440, 400, 46), "Join Game (you play Black)", ButtonStyle::PRIMARY),
+      onlineBackButton(sf::FloatRect(300, 540, 400, 42), "Back"),
+      cancelOnlineButton(sf::FloatRect(400, 444, 200, 46), "Cancel", ButtonStyle::DANGER),
       undoButton(panelButton(0), "Undo"),
       saveButton(panelButton(1), "Save"),
       loadButton(panelButton(2), "Load"),
@@ -124,6 +133,8 @@ GuiGame::GuiGame()
       endMenuButton(sf::FloatRect(0, 0, 150, 48), "Main Menu"),
       backButton(sf::FloatRect((Ui::WIDTH - 200) / 2.0f, 590, 200, 48), "Back") {
     boardView.setBoard(&board);
+    sides[0] = new LocalPlayer();  // two people at this computer, until something else is chosen
+    sides[1] = new LocalPlayer();
 
     const char* levelLabels[3] = {"Easy", "Medium", "Hard"};
     for (int i = 0; i < 3; i++) {
@@ -156,8 +167,11 @@ GuiGame::GuiGame()
 }
 
 GuiGame::~GuiGame() {
-    waitForComputer();
-    delete bot;  // deleting nullptr is allowed and does nothing
+    deleteSides();       // a Bot that is still thinking finishes first
+    delete connection;   // deleting nullptr is allowed and does nothing
+    for (size_t i = 0; i < closingConnections.size(); i++) {
+        delete closingConnections[i];  // waits for a connect attempt that is still running
+    }
 }
 
 // =============================================================================================
@@ -188,7 +202,6 @@ void GuiGame::run() {
     }
 
     // Free the textures and fonts while the window (and its OpenGL context) still exists
-    waitForComputer();
     PieceArt::unload();
     Ui::unloadFonts();
     window.close();
@@ -275,7 +288,9 @@ void GuiGame::validateNames(const std::string& whiteName, const std::string& bla
 }
 
 void GuiGame::startGame(const std::string& whiteName, const std::string& blackName) {
-    waitForComputer();
+    sides[0]->cancelTurn();  // a Bot still thinking about the old game stops (its answer is thrown away)
+    sides[1]->cancelTurn();
+    turnStarted = false;
     board.reset();
     history.clear();
     white = Player(whiteName, Color::WHITE);
@@ -285,8 +300,10 @@ void GuiGame::startGame(const std::string& whiteName, const std::string& blackNa
     selected = Position();
     targets.clear();
     historyScroll = 0;
-    if (vsComputer) {
+    if (computer != nullptr) {
         humanNameBox.setText(playerOf(opposite(computerColor)).getName());
+    } else if (network != nullptr) {
+        onlineNameBox.setText(playerOf(onlineColor).getName());
     } else {
         whiteNameBox.setText(whiteName);
         blackNameBox.setText(blackName);
@@ -334,8 +351,13 @@ void GuiGame::playMove(Position from, Position to, char promotion) {
             playerOf(turn).addCaptured(move.getCapturedPiece());
         }
         history.push(move);
+        Color mover = turn;
         turn = opposite(turn);
+        turnStarted = false;
         showMessage("", false);
+        // Both sides hear about every move (a NetworkPlayer sends OUR moves to the other computer)
+        sides[0]->movePlayed(move, mover);
+        sides[1]->movePlayed(move, mover);
     } catch (const InvalidMoveException& e) {
         showMessage(e.what(), true);
     }
@@ -355,16 +377,22 @@ Move GuiGame::undoOneMove() {
     return last;
 }
 
-// Against a friend: takes back one move. Against the computer: takes back the computer's reply
-// AND your own move, so it is your turn again.
+// Takes back moves until it is the turn of a person at this computer again: against a friend that is
+// one move, against the computer it is the computer's reply AND your own move.
 void GuiGame::undoLastMove() {
     if (!canUndo()) {
         showMessage("There are no moves to undo.", true);
         return;
     }
+    sideOf(turn)->cancelTurn();
+    turnStarted = false;
     Move last = undoOneMove();
-    if (vsComputer && turn == computerColor && !history.empty()) {
+    int undone = 1;
+    while (!sideOf(turn)->usesMouse() && !history.empty()) {
         undoOneMove();
+        undone++;
+    }
+    if (undone == 2) {
         showMessage("Took back your last move and the computer's reply.", false);
     } else {
         showMessage("Took back " + colorName(turn) + "'s move " + last.toString() + ".", false);
@@ -374,22 +402,24 @@ void GuiGame::undoLastMove() {
     historyScroll = 0;
 }
 
-// Against the computer, Undo needs at least one move of YOUR own to take back
+// Undo needs a move made at THIS computer to take back. Online it is never allowed.
 bool GuiGame::canUndo() const {
-    if (history.empty()) {
+    // OOP: runtime polymorphism — LocalPlayer and Bot allow undo, NetworkPlayer does not
+    if (!sides[0]->allowsUndo() || !sides[1]->allowsUndo()) {
         return false;
     }
-    if (!vsComputer) {
-        return true;
-    }
-    int moves = history.size();
     // Games always start from the normal position, so White made moves 1, 3, 5, ... and Black 2, 4, 6, ...
-    int humanMoves = (computerColor == Color::BLACK) ? (moves + 1) / 2 : moves / 2;
-    return humanMoves > 0;
+    for (int i = 0; i < history.size(); i++) {
+        Color mover = (i % 2 == 0) ? Color::WHITE : Color::BLACK;
+        if (sideOf(mover)->usesMouse()) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // Against the computer: it accepts a draw only if it is behind on material (it has captured less)
-void GuiGame::offerDraw() {
+void GuiGame::offerDrawToComputer() {
     const Player& computer = playerOf(computerColor);
     const Player& human = playerOf(opposite(computerColor));
     if (computer.getMaterial() < human.getMaterial()) {
@@ -428,6 +458,18 @@ void GuiGame::updateOutcome() {
 
 void GuiGame::finishGame() {
     gamesFinished++;
+    sides[0]->cancelTurn();
+    sides[1]->cancelTurn();
+    turnStarted = false;
+    if (network != nullptr) {
+        network->endGame();  // moves that still arrive are ignored now
+        drawOfferSent = false;
+        drawOfferReceived = false;
+        rematchOfferSent = false;
+        rematchOfferReceived = false;
+        rematchPossible = true;
+        onlineNote = "";
+    }
     recordResultInLeaderboard();
     selected = Position();
     targets.clear();
@@ -587,13 +629,65 @@ void GuiGame::openDialog(Dialog newDialog) {
 }
 
 // =============================================================================================
-//  Computer opponent
+//  Who decides the moves: LocalPlayer, Bot or NetworkPlayer, all used through Opponent*
 // =============================================================================================
+
+// Deletes the old sides and uses these two (both made with new; GuiGame deletes them later)
+void GuiGame::setSides(Opponent* whiteSide, Opponent* blackSide) {
+    deleteSides();
+    sides[0] = whiteSide;
+    sides[1] = blackSide;
+    turnStarted = false;
+}
+
+void GuiGame::deleteSides() {
+    for (int i = 0; i < 2; i++) {
+        if (sides[i] != nullptr) {
+            sides[i]->cancelTurn();  // a Bot still thinking finishes first
+            // OOP: virtual destructor — deleting through Opponent* runs ~Bot / ~NetworkPlayer as well
+            delete sides[i];
+            sides[i] = nullptr;
+        }
+    }
+    computer = nullptr;
+    network = nullptr;
+}
+
+Opponent* GuiGame::sideOf(Color color) const {
+    return sides[color == Color::WHITE ? 0 : 1];
+}
+
+bool GuiGame::isMouseTurn() const {
+    return sideOf(turn)->usesMouse();
+}
+
+// Called every frame. Tells the side to move that its turn has begun, and plays its move once it has one.
+// For a LocalPlayer nothing happens here: the mouse plays its moves (clickSquare).
+void GuiGame::updateTurn() {
+    if (screen != Screen::PLAYING || outcome != Outcome::ONGOING || dialog != Dialog::NONE) {
+        return;
+    }
+    Opponent* side = sideOf(turn);
+    if (!turnStarted) {
+        // OOP: runtime polymorphism — LocalPlayer::beginTurn, Bot::beginTurn or NetworkPlayer::beginTurn
+        side->beginTurn(board, turn);
+        turnStarted = true;
+        turnClock.restart();
+        selected = Position();
+        targets.clear();
+    }
+    Move move;
+    // OOP: runtime polymorphism — a Bot answers when its thread is done, a NetworkPlayer when a MOVE arrived
+    if (side->pollMove(move)) {
+        char promotion = move.isPromotion() ? move.getPromotion() : 'Q';
+        playMove(move.getFrom(), move.getTo(), promotion);
+    }
+}
 
 // 'side' is the colour the COMPUTER plays
 void GuiGame::playAgainstComputer(int level, Color side) {
-    waitForComputer();
-    delete bot;
+    Bot* bot = nullptr;
+    // OOP: runtime polymorphism — an EasyBot, MediumBot or HardBot, used through a Bot* (made with new)
     if (level == 0) {
         bot = new EasyBot();
     } else if (level == 1) {
@@ -601,16 +695,17 @@ void GuiGame::playAgainstComputer(int level, Color side) {
     } else {
         bot = new HardBot();
     }
-    vsComputer = true;
+    if (side == Color::WHITE) {
+        setSides(bot, new LocalPlayer());
+    } else {
+        setSides(new LocalPlayer(), bot);
+    }
+    computer = bot;
     computerColor = side;
-    computerLevel = level;
 }
 
 void GuiGame::playAgainstFriend() {
-    waitForComputer();
-    delete bot;
-    bot = nullptr;
-    vsComputer = false;
+    setSides(new LocalPlayer(), new LocalPlayer());
 }
 
 // A loaded game is against the computer if exactly one player has a computer name
@@ -626,62 +721,218 @@ void GuiGame::chooseOpponentFromNames(const std::string& whiteName, const std::s
     }
 }
 
-bool GuiGame::isComputerTurn() const {
-    return vsComputer && turn == computerColor;
+// =============================================================================================
+//  Online play (the network classes are in Network.h)
+// =============================================================================================
+
+void GuiGame::startHosting() {
+    connection = new Connection();
+    hosting = true;
+    hostAddressText = Connection::localAddress();
+    if (connection->host(onlineNameBox.getText())) {
+        screen = Screen::ONLINE_WAIT;
+    } else {
+        setupError = connection->getError();
+        retireConnection();
+    }
 }
 
-// Called every frame. Starts the computer's thinking when it is its turn, and plays its move when ready.
-void GuiGame::updateComputer() {
-    if (!vsComputer || screen != Screen::PLAYING || outcome != Outcome::ONGOING) {
+void GuiGame::startJoining() {
+    joinAddressText = hostIpBox.getText();
+    if (joinAddressText.empty()) {
+        throw InvalidInputException("Please type the host's IP address (the host's screen shows it).");
+    }
+    connection = new Connection();
+    hosting = false;
+    connection->join(onlineNameBox.getText(), joinAddressText);  // gives up after 5 seconds
+    screen = Screen::ONLINE_WAIT;
+}
+
+// Both computers are connected and know each other's name: start the game
+void GuiGame::startOnlineGame(const std::string& myName, const std::string& otherName, Color myColor) {
+    NetworkPlayer* remote = new NetworkPlayer(connection, opposite(myColor));
+    if (myColor == Color::WHITE) {
+        setSides(new LocalPlayer(), remote);
+    } else {
+        setSides(remote, new LocalPlayer());
+    }
+    network = remote;
+    onlineColor = myColor;
+    drawOfferSent = false;
+    drawOfferReceived = false;
+    rematchOfferSent = false;
+    rematchOfferReceived = false;
+    rematchPossible = false;
+    onlineNote = "";
+    remote->startGame();
+    if (myColor == Color::WHITE) {
+        startGame(myName, otherName);
+    } else {
+        startGame(otherName, myName);
+    }
+}
+
+// Same two players, colours swapped
+void GuiGame::startRematch() {
+    std::string myName = playerOf(onlineColor).getName();
+    std::string otherName = playerOf(opposite(onlineColor)).getName();
+    startOnlineGame(myName, otherName, opposite(onlineColor));
+    showMessage("Rematch! You play " + colorName(onlineColor) + " this time.", false);
+}
+
+// The end screen's Rematch button: answer their offer, or make our own
+void GuiGame::offerOrAcceptRematch() {
+    if (rematchOfferReceived) {
+        network->answerRematch(true);
+        startRematch();
         return;
     }
-    if (!botThinking) {
-        if (isComputerTurn() && dialog == Dialog::NONE) {
-            startComputerMove();
+    network->offerRematch();
+    rematchOfferSent = true;
+    onlineNote = "Rematch offered - waiting for " + playerOf(opposite(onlineColor)).getName() + "...";
+}
+
+// Stop playing online: back to two local players, and close the connection
+void GuiGame::leaveOnline() {
+    if (network != nullptr) {
+        playAgainstFriend();  // deletes the NetworkPlayer (it points to the connection)
+    }
+    retireConnection();
+    drawOfferSent = false;
+    drawOfferReceived = false;
+}
+
+void GuiGame::retireConnection() {
+    if (connection == nullptr) {
+        return;
+    }
+    connection->close();
+    if (connection->isBusy()) {
+        closingConnections.push_back(connection);  // still connecting: deleting it now would wait
+    } else {
+        delete connection;
+    }
+    connection = nullptr;
+}
+
+void GuiGame::deleteClosedConnections() {
+    for (size_t i = 0; i < closingConnections.size(); i++) {
+        if (!closingConnections[i]->isBusy()) {
+            delete closingConnections[i];
+            closingConnections.erase(closingConnections.begin() + i);
+            return;  // one per frame is plenty
         }
+    }
+}
+
+void GuiGame::returnToMenuWithError(const std::string& text) {
+    leaveOnline();
+    menuMessage = text;
+    dialog = Dialog::NONE;
+    screen = Screen::MENU;
+}
+
+// Called every frame
+void GuiGame::updateOnline() {
+    deleteClosedConnections();
+    if (connection == nullptr) {
         return;
     }
-    // Is the answer there yet? (wait_for with 0 seconds only LOOKS, it never blocks the window)
-    bool ready = botMove.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
-    // Even an instant answer waits a moment, so you can see your own move before the reply comes
-    bool shownLongEnough = thinkClock.getElapsedTime() >= sf::seconds(0.6f);
-    if (ready && shownLongEnough) {
-        finishComputerMove();
+    if (screen == Screen::ONLINE_WAIT) {
+        updateOnlineWait();
+        return;
+    }
+    if (network == nullptr) {
+        return;
+    }
+    network->update();
+    NetEvent event = network->pollEvent();
+    while (event != NetEvent::NONE && network != nullptr) {
+        handleNetEvent(event);
+        event = (network != nullptr) ? network->pollEvent() : NetEvent::NONE;
+    }
+
+    // A draw offer is shown as soon as no other dialog is open
+    if (drawOfferReceived && dialog == Dialog::NONE && screen == Screen::PLAYING) {
+        drawOfferReceived = false;
+        openDialog(Dialog::CONFIRM_DRAW);
+    }
+    if (rematchOfferReceived && !rematchOfferSent && dialog == Dialog::NONE && screen == Screen::GAME_OVER) {
+        openDialog(Dialog::CONFIRM_REMATCH);
     }
 }
 
-// The computer thinks on a SECOND thread (std::async), so the window keeps drawing and reacting.
-// It gets its own copy of the position (botBoard), so the two threads never touch the same Board.
-// While it thinks the board and the buttons are locked, so the main thread does not change any pieces.
-void GuiGame::startComputerMove() {
-    selected = Position();
-    targets.clear();
-    botBoard.copyPositionFrom(board);
-    // OOP: runtime polymorphism — Bot::chooseMove runs EasyBot's, MediumBot's or HardBot's version
-    botMove = std::async(std::launch::async, &Bot::chooseMove, bot, std::cref(botBoard), computerColor);
-    botThinking = true;
-    thinkClock.restart();
+// Waiting for the other computer (host) or for the host to answer (join)
+void GuiGame::updateOnlineWait() {
+    connection->update();
+    if (connection->getState() == ConnectionState::FAILED) {
+        setupError = connection->getError();
+        retireConnection();
+        screen = Screen::SETUP_ONLINE;
+        return;
+    }
+    if (connection->getState() != ConnectionState::READY) {
+        return;
+    }
+    std::string myName = onlineNameBox.getText();
+    std::string otherName = connection->getOtherName();
+    if (toLower(otherName) == toLower(myName)) {
+        setupError = "Both players are called " + myName + ". One of you please choose another name.";
+    } else if (isComputerName(otherName)) {
+        setupError = "The other player used the computer's name \"" + otherName + "\".";
+    } else {
+        startOnlineGame(myName, otherName, hosting ? Color::WHITE : Color::BLACK);
+        return;
+    }
+    retireConnection();
+    screen = Screen::SETUP_ONLINE;
 }
 
-void GuiGame::finishComputerMove() {
-    botThinking = false;
-    // OOP: exception handling — get() passes on an exception thrown by the bot on the other thread
-    try {
-        Move choice = botMove.get();
-        char promotion = (choice.getPromotion() == ' ') ? 'Q' : choice.getPromotion();
-        playMove(choice.getFrom(), choice.getTo(), promotion);
-    } catch (const InvalidMoveException& e) {
-        showMessage(std::string("The computer could not move: ") + e.what(), true);
-    }
-}
+void GuiGame::handleNetEvent(NetEvent event) {
+    std::string otherName = playerOf(opposite(onlineColor)).getName();
+    bool playing = (screen == Screen::PLAYING && outcome == Outcome::ONGOING);
 
-// If the computer is still thinking, wait until it is done and throw its answer away
-void GuiGame::waitForComputer() {
-    if (botMove.valid()) {
-        botMove.wait();
-        botMove = std::future<Move>();
+    if (event == NetEvent::INVALID_MOVE) {
+        returnToMenuWithError("Connection closed: opponent sent an invalid move");
+    } else if (event == NetEvent::DISCONNECTED) {
+        if (playing) {
+            returnToMenuWithError("Opponent disconnected");
+        } else {
+            onlineNote = otherName + " has left the game.";
+            rematchPossible = false;
+            rematchOfferReceived = false;
+            if (dialog == Dialog::CONFIRM_REMATCH) {
+                dialog = Dialog::NONE;
+            }
+        }
+    } else if (event == NetEvent::RESIGNED && playing) {
+        outcome = (onlineColor == Color::WHITE) ? Outcome::WHITE_WINS : Outcome::BLACK_WINS;
+        resultTitle = otherName + " resigned";
+        resultDetail = playerOf(onlineColor).getName() + " (" + colorName(onlineColor) + ") wins.";
+        finishGame();
+    } else if (event == NetEvent::DRAW_OFFERED && playing) {
+        drawOfferReceived = true;  // the dialog opens in updateOnline()
+    } else if (event == NetEvent::DRAW_ACCEPTED && playing && drawOfferSent) {
+        outcome = Outcome::DRAW;
+        resultTitle = "Draw agreed";
+        resultDetail = otherName + " accepted your draw offer.";
+        finishGame();
+    } else if (event == NetEvent::DRAW_DECLINED && drawOfferSent) {
+        drawOfferSent = false;
+        showMessage(otherName + " declined the draw. Play on!", false);
+    } else if (event == NetEvent::REMATCH_OFFERED && rematchPossible) {
+        if (rematchOfferSent) {
+            startRematch();  // we both asked at the same time
+        } else {
+            rematchOfferReceived = true;  // the question opens in updateOnline()
+            onlineNote = otherName + " wants a rematch!";
+        }
+    } else if (event == NetEvent::REMATCH_ACCEPTED && rematchOfferSent) {
+        startRematch();
+    } else if (event == NetEvent::REMATCH_DECLINED && rematchOfferSent) {
+        rematchOfferSent = false;
+        onlineNote = otherName + " does not want a rematch.";
     }
-    botThinking = false;
 }
 
 // =============================================================================================
@@ -721,6 +972,10 @@ void GuiGame::handleEvent(const sf::Event& event) {
         handleFriendSetupEvent(event);
     } else if (screen == Screen::SETUP_COMPUTER) {
         handleComputerSetupEvent(event);
+    } else if (screen == Screen::SETUP_ONLINE) {
+        handleOnlineSetupEvent(event);
+    } else if (screen == Screen::ONLINE_WAIT) {
+        handleOnlineWaitEvent(event);
     } else if (screen == Screen::PLAYING) {
         handleGameEvent(event);
     } else if (screen == Screen::GAME_OVER) {
@@ -738,6 +993,9 @@ void GuiGame::sendEvent(const std::vector<Widget*>& widgets, const sf::Event& ev
 
 void GuiGame::handleMenuEvent(const sf::Event& event) {
     sendEvent(screenWidgets(), event);
+    if (isLeftClick(event)) {
+        menuMessage = "";  // "Opponent disconnected" has been seen
+    }
     if (friendButton.wasClicked()) {
         setupError = "";
         whiteNameBox.setFocused(true);
@@ -747,6 +1005,11 @@ void GuiGame::handleMenuEvent(const sf::Event& event) {
         setupError = "";
         humanNameBox.setFocused(true);
         screen = Screen::SETUP_COMPUTER;
+    } else if (onlineButton.wasClicked()) {
+        setupError = "";
+        onlineNameBox.setFocused(true);
+        hostIpBox.setFocused(false);
+        screen = Screen::SETUP_ONLINE;
     } else if (menuLoadButton.wasClicked()) {
         openDialog(Dialog::LOAD_FILE);
     } else if (menuLeaderboardButton.wasClicked()) {
@@ -817,6 +1080,47 @@ void GuiGame::handleComputerSetupEvent(const sf::Event& event) {
     }
 }
 
+void GuiGame::handleOnlineSetupEvent(const sf::Event& event) {
+    sendEvent(screenWidgets(), event);
+
+    // Tab jumps between the two boxes
+    if (isKey(event, sf::Keyboard::Tab)) {
+        bool nameHadFocus = onlineNameBox.isFocused();
+        onlineNameBox.setFocused(!nameHadFocus);
+        hostIpBox.setFocused(nameHadFocus);
+    }
+
+    // Enter in the IP box joins; Enter in the name box hosts
+    bool enter = isKey(event, sf::Keyboard::Enter);
+    bool host = hostButton.wasClicked() || (enter && !hostIpBox.isFocused());
+    bool join = joinButton.wasClicked() || (enter && hostIpBox.isFocused());
+    if (host || join) {
+        // OOP: exception handling — a missing name or IP is refused with InvalidInputException
+        try {
+            validateName(onlineNameBox.getText());
+            setupError = "";
+            if (host) {
+                startHosting();
+            } else {
+                startJoining();
+            }
+        } catch (const InvalidInputException& e) {
+            setupError = e.what();
+        }
+    } else if (onlineBackButton.wasClicked() || isKey(event, sf::Keyboard::Escape)) {
+        screen = Screen::MENU;
+    }
+}
+
+void GuiGame::handleOnlineWaitEvent(const sf::Event& event) {
+    sendEvent(screenWidgets(), event);
+    if (cancelOnlineButton.wasClicked() || isKey(event, sf::Keyboard::Escape)) {
+        retireConnection();
+        setupError = "";
+        screen = Screen::SETUP_ONLINE;
+    }
+}
+
 void GuiGame::handleGameEvent(const sf::Event& event) {
     sendEvent(screenWidgets(), event);
 
@@ -831,8 +1135,11 @@ void GuiGame::handleGameEvent(const sf::Event& event) {
     } else if (resignButton.wasClicked()) {
         openDialog(Dialog::CONFIRM_RESIGN);
     } else if (drawButton.wasClicked()) {
-        if (vsComputer) {
-            offerDraw();  // the computer answers straight away
+        if (computer != nullptr) {
+            offerDrawToComputer();  // the computer answers straight away
+        } else if (network != nullptr) {
+            network->offerDraw();   // the answer arrives later (see handleNetEvent)
+            drawOfferSent = true;
         } else {
             openDialog(Dialog::CONFIRM_DRAW);
         }
@@ -861,10 +1168,15 @@ void GuiGame::handleGameEvent(const sf::Event& event) {
 void GuiGame::handleEndEvent(const sf::Event& event) {
     sendEvent(screenWidgets(), event);
     if (playAgainButton.wasClicked()) {
-        startGame(white.getName(), black.getName());  // same players, same computer level
+        if (network != nullptr) {
+            offerOrAcceptRematch();  // the button says "Rematch" online
+        } else {
+            startGame(white.getName(), black.getName());  // same players, same computer level
+        }
     } else if (endLeaderboardButton.wasClicked()) {
         openLeaderboard(Screen::GAME_OVER);
     } else if (endMenuButton.wasClicked()) {
+        leaveOnline();  // (does nothing when not online)
         screen = Screen::MENU;
     }
 }
@@ -910,21 +1222,42 @@ void GuiGame::handleConfirmEvent(const sf::Event& event) {
 
     Dialog answered = dialog;
     dialog = Dialog::NONE;
+    // Online it is always OUR side that resigns; at one computer it is the side to move
+    Color resigner = (network != nullptr) ? onlineColor : turn;
     if (answered == Dialog::CONFIRM_RESIGN && yes) {
-        outcome = (turn == Color::WHITE) ? Outcome::BLACK_WINS : Outcome::WHITE_WINS;
-        resultTitle = playerOf(turn).getName() + " resigned";
-        resultDetail = playerOf(opposite(turn)).getName() + " (" + colorName(opposite(turn)) + ") wins.";
+        if (network != nullptr) {
+            network->sendResign();
+        }
+        outcome = (resigner == Color::WHITE) ? Outcome::BLACK_WINS : Outcome::WHITE_WINS;
+        resultTitle = playerOf(resigner).getName() + " resigned";
+        resultDetail = playerOf(opposite(resigner)).getName() + " (" + colorName(opposite(resigner)) + ") wins.";
         finishGame();
     } else if (answered == Dialog::CONFIRM_DRAW) {
+        if (network != nullptr) {
+            network->answerDraw(yes);
+        }
         if (yes) {
             outcome = Outcome::DRAW;
             resultTitle = "Draw agreed";
             resultDetail = "Both players agreed to a draw.";
             finishGame();
+        } else if (network != nullptr) {
+            showMessage("You declined the draw. Play on!", false);
         } else {
             showMessage(playerOf(opposite(turn)).getName() + " declined the draw. Play on!", false);
         }
+    } else if (answered == Dialog::CONFIRM_REMATCH) {
+        rematchOfferReceived = false;
+        if (network != nullptr && rematchPossible) {
+            network->answerRematch(yes);
+            if (yes) {
+                startRematch();
+            } else {
+                onlineNote = "You said no to a rematch.";
+            }
+        }
     } else if (answered == Dialog::CONFIRM_NEW_GAME && yes) {
+        leaveOnline();  // (does nothing when not online)
         screen = Screen::MENU;  // the names stay filled in
     }
 }
@@ -968,7 +1301,8 @@ void GuiGame::handleFileEvent(const sf::Event& event) {
 // =============================================================================================
 
 void GuiGame::update() {
-    updateComputer();
+    updateOnline();
+    updateTurn();
     updateButtons();
     updateHover();
     if (screen == Screen::PLAYING || screen == Screen::GAME_OVER) {
@@ -978,14 +1312,19 @@ void GuiGame::update() {
 
 // Which buttons can be pressed right now
 void GuiGame::updateButtons() {
-    // While the computer thinks, the player waits: no undo, save, load, ... until its move is made
-    bool playerMayAct = !isComputerTurn();
-    undoButton.setEnabled(playerMayAct && canUndo());
-    saveButton.setEnabled(playerMayAct);
-    loadButton.setEnabled(playerMayAct);
-    newGameButton.setEnabled(playerMayAct);
-    resignButton.setEnabled(playerMayAct);
-    drawButton.setEnabled(playerMayAct);
+    // While the computer thinks, the player waits: no undo, save, load, ... until its move is made.
+    // Online: no undo, save or load at all; Resign and New Game also work on the opponent's turn.
+    bool online = (network != nullptr);
+    bool myTurn = isMouseTurn();
+    undoButton.setEnabled(myTurn && canUndo());
+    saveButton.setEnabled(myTurn && !online);
+    loadButton.setEnabled(myTurn && !online);
+    newGameButton.setEnabled(myTurn || online);
+    resignButton.setEnabled(myTurn || online);
+    drawButton.setEnabled(myTurn && !drawOfferSent);
+
+    playAgainButton.setLabel(online ? "Rematch" : "Play Again");
+    playAgainButton.setEnabled(!online || (rematchPossible && !rematchOfferSent));
 
     playWhiteButton.setSelected(chosenColor == Color::WHITE);
     playBlackButton.setSelected(chosenColor == Color::BLACK);
@@ -1034,7 +1373,13 @@ void GuiGame::updateHover() {
 
 std::vector<Widget*> GuiGame::screenWidgets() {
     if (screen == Screen::MENU) {
-        return {&friendButton, &computerButton, &menuLoadButton, &menuLeaderboardButton, &exitButton};
+        return {&friendButton, &computerButton, &onlineButton, &menuLoadButton, &menuLeaderboardButton, &exitButton};
+    }
+    if (screen == Screen::SETUP_ONLINE) {
+        return {&onlineNameBox, &hostIpBox, &hostButton, &joinButton, &onlineBackButton};
+    }
+    if (screen == Screen::ONLINE_WAIT) {
+        return {&cancelOnlineButton};
     }
     if (screen == Screen::SETUP_FRIEND) {
         return {&whiteNameBox, &blackNameBox, &friendStartButton, &friendBackButton};
@@ -1073,7 +1418,8 @@ std::vector<Widget*> GuiGame::dialogWidgets() {
 }
 
 bool GuiGame::boardIsClickable() const {
-    return screen == Screen::PLAYING && dialog == Dialog::NONE && outcome == Outcome::ONGOING && !isComputerTurn();
+    return screen == Screen::PLAYING && dialog == Dialog::NONE && outcome == Outcome::ONGOING && isMouseTurn() &&
+           !drawOfferSent;
 }
 
 BoardHighlights GuiGame::makeHighlights() const {
@@ -1105,6 +1451,10 @@ void GuiGame::draw(sf::RenderTarget& target) const {
         drawFriendSetupScreen(target);
     } else if (screen == Screen::SETUP_COMPUTER) {
         drawComputerSetupScreen(target);
+    } else if (screen == Screen::SETUP_ONLINE) {
+        drawOnlineSetupScreen(target);
+    } else if (screen == Screen::ONLINE_WAIT) {
+        drawOnlineWaitScreen(target);
     } else if (screen == Screen::PLAYING) {
         drawGameScreen(target);
     } else if (screen == Screen::GAME_OVER) {
@@ -1130,17 +1480,21 @@ void GuiGame::drawMenuScreen(sf::RenderTarget& target) const {
         PieceArt::draw(target, row[i], sf::Vector2f(Ui::WIDTH / 2.0f + (i - 3.5f) * 62.0f, 172), 60);
     }
 
-    Ui::panel(target, sf::FloatRect(330, 230, 340, 340), Ui::PANEL);
+    Ui::panel(target, sf::FloatRect(330, 226, 340, 372), Ui::PANEL);
     // OOP: runtime polymorphism — window.draw(button) calls Button::draw (sf::Drawable::draw is virtual)
     target.draw(friendButton);
     target.draw(computerButton);
+    target.draw(onlineButton);
     target.draw(menuLoadButton);
     target.draw(menuLeaderboardButton);
     target.draw(exitButton);
 
+    if (!menuMessage.empty()) {
+        Ui::textCentered(target, menuMessage, sf::FloatRect(0, 610, Ui::WIDTH, 24), 18, Ui::ERROR_TEXT, true);
+    }
     if (gamesFinished > 0) {
         Ui::textCentered(target, "Games finished this session: " + std::to_string(gamesFinished),
-                         sf::FloatRect(0, 630, Ui::WIDTH, 22), 15, Ui::TEXT_DIM);
+                         sf::FloatRect(0, 644, Ui::WIDTH, 22), 15, Ui::TEXT_DIM);
     }
 }
 
@@ -1190,6 +1544,62 @@ void GuiGame::drawComputerSetupScreen(sf::RenderTarget& target) const {
                      sf::FloatRect(0, 622, Ui::WIDTH, 22), 15, Ui::TEXT_DIM);
 }
 
+void GuiGame::drawError(sf::RenderTarget& target, const std::string& text, sf::FloatRect box) const {
+    float size = 15;
+    while (size > 11 && Ui::textWidth(text, size) > box.width - 30) {
+        size -= 1;  // shrink long messages so they fit
+    }
+    Ui::textCentered(target, text, box, size, Ui::ERROR_TEXT);
+}
+
+void GuiGame::drawOnlineSetupScreen(sf::RenderTarget& target) const {
+    drawTitle(target, "Play Online");
+    sf::FloatRect card(270, 130, 460, 470);
+    Ui::panel(target, card, Ui::PANEL);
+    Ui::text(target, "Your name", 300, 156, 18, Ui::TEXT_DIM, true);
+    Ui::text(target, "Host: wait for the other player", 300, 246, 18, Ui::TEXT_DIM, true);
+    Ui::text(target, "Join: connect to a waiting host", 300, 358, 18, Ui::TEXT_DIM, true);
+    if (!setupError.empty()) {
+        drawError(target, setupError, sf::FloatRect(card.left, 496, card.width, 30));
+    }
+    target.draw(onlineNameBox);
+    target.draw(hostButton);
+    target.draw(hostIpBox);
+    target.draw(joinButton);
+    target.draw(onlineBackButton);
+
+    Ui::textCentered(target, "Both computers must be on the same network (see README) - Tab switches box - Esc goes back",
+                     sf::FloatRect(0, 622, Ui::WIDTH, 22), 15, Ui::TEXT_DIM);
+}
+
+void GuiGame::drawOnlineWaitScreen(sf::RenderTarget& target) const {
+    drawTitle(target, "Play Online");
+    sf::FloatRect card(250, 170, 500, 340);
+    Ui::panel(target, card, Ui::PANEL);
+    int dots = (turnClock.getElapsedTime().asMilliseconds() / 400) % 4;  // . .. ... (animated)
+    std::string heading = hosting ? "Waiting for opponent" : "Connecting to " + joinAddressText;
+    float headingWidth = Ui::textWidth(heading + "...", 24, true);
+    Ui::text(target, heading + std::string(dots, '.'), card.left + (card.width - headingWidth) / 2.0f, card.top + 28,
+             24, Ui::ACCENT, true);
+
+    if (hosting) {
+        Ui::textCentered(target, "The other player clicks Join Game and types:",
+                         sf::FloatRect(card.left, card.top + 84, card.width, 24), 17, Ui::TEXT_DIM);
+        Ui::textCentered(target, hostAddressText, sf::FloatRect(card.left, card.top + 116, card.width, 50), 40,
+                         Ui::TEXT, true);
+        Ui::textCentered(target, "(port " + std::to_string(Protocol::PORT) + ")  -  you play White",
+                         sf::FloatRect(card.left, card.top + 172, card.width, 24), 16, Ui::TEXT_DIM);
+        Ui::textCentered(target, "If Windows Firewall asks, allow access on Private networks.",
+                         sf::FloatRect(card.left, card.top + 212, card.width, 24), 15, Ui::TEXT_DIM);
+    } else {
+        Ui::textCentered(target, "Waiting for the host to answer (up to 5 seconds).",
+                         sf::FloatRect(card.left, card.top + 100, card.width, 24), 17, Ui::TEXT_DIM);
+        Ui::textCentered(target, "You will play Black.", sf::FloatRect(card.left, card.top + 136, card.width, 24),
+                         17, Ui::TEXT_DIM);
+    }
+    target.draw(cancelOnlineButton);
+}
+
 void GuiGame::drawGameScreen(sf::RenderTarget& target) const {
     // OOP: runtime polymorphism — window.draw(boardView) calls BoardView::draw
     target.draw(boardView);
@@ -1219,8 +1629,13 @@ void GuiGame::drawPlayerCard(sf::RenderTarget& target, Color side, float y) cons
     PieceArt::draw(target, side == Color::WHITE ? 'K' : 'k', sf::Vector2f(PANEL_X + 34, y + 34), 46);
     Ui::text(target, player.getName(), PANEL_X + 66, y + 9, 22, Ui::TEXT, true);
     std::string label = colorName(side);
-    if (vsComputer && side == computerColor) {
-        label += "  -  computer";
+    // OOP: runtime polymorphism — describe() says "computer", "online" or nothing
+    std::string kind = sideOf(side)->describe();
+    if (network != nullptr && side == onlineColor) {
+        kind = "you";
+    }
+    if (!kind.empty()) {
+        label += "  -  " + kind;
     }
     if (toMove) {
         label += "  -  to move";
@@ -1243,11 +1658,23 @@ void GuiGame::drawStatus(sf::RenderTarget& target, sf::FloatRect box) const {
     bool inCheck = board.isInCheck(turn);
     Ui::panel(target, box, inCheck ? Ui::CHECK_PANEL : Ui::PANEL);
 
+    // Waiting for the computer or for the other computer: an animated "..." after the text
+    bool waiting = screen == Screen::PLAYING && outcome == Outcome::ONGOING && (!isMouseTurn() || drawOfferSent);
+    std::string waitText;
+    if (drawOfferSent) {
+        waitText = "Draw offered - waiting for " + playerOf(opposite(onlineColor)).getName();
+    } else if (computer != nullptr) {
+        waitText = "Computer is thinking";
+    } else {
+        waitText = "Opponent's turn - waiting for " + playerOf(turn).getName();
+    }
+    std::string checkText = (inCheck && !drawOfferSent) ? "CHECK!  " : "";
+
     std::string text;
     sf::Color color = Ui::TEXT;
-    if (botThinking) {
-        int dots = (thinkClock.getElapsedTime().asMilliseconds() / 300) % 4;  // . .. ... (animated)
-        text = std::string(inCheck ? "CHECK!  " : "") + "Computer is thinking" + std::string(dots, '.');
+    if (waiting) {
+        int dots = (turnClock.getElapsedTime().asMilliseconds() / 300) % 4;  // . .. ... (animated)
+        text = checkText + waitText + std::string(dots, '.');
         color = inCheck ? Ui::TEXT : Ui::ACCENT;
     } else if (inCheck) {
         text = "CHECK!  " + playerOf(turn).getName() + " must save the King";
@@ -1259,12 +1686,13 @@ void GuiGame::drawStatus(sf::RenderTarget& target, sf::FloatRect box) const {
         color = Ui::TEXT_DIM;
     }
     float size = 17;
-    while (size > 11 && Ui::textWidth(text, size, inCheck) > box.width - 20) {
+    std::string widest = waiting ? checkText + waitText + "..." : text;
+    while (size > 11 && Ui::textWidth(widest, size, inCheck) > box.width - 20) {
         size -= 1;  // shrink long messages so they fit
     }
-    if (botThinking) {
+    if (waiting) {
         // Left-aligned, so the text does not jump around while the dots change
-        float width = Ui::textWidth(std::string(inCheck ? "CHECK!  " : "") + "Computer is thinking...", size, inCheck);
+        float width = Ui::textWidth(checkText + waitText + "...", size, inCheck);
         Ui::text(target, text, box.left + (box.width - width) / 2.0f, box.top + (box.height - size) / 2.0f, size,
                  color, inCheck);
     } else {
@@ -1313,6 +1741,10 @@ void GuiGame::drawEndScreen(sf::RenderTarget& target) const {
     bool noteIsError = leaderboardNote.find("NOT") != std::string::npos;
     Ui::textCentered(target, leaderboardNote, sf::FloatRect(card.left, card.top + 116, card.width, 24), 15,
                      noteIsError ? Ui::ERROR_TEXT : Ui::TEXT_DIM);
+    if (network != nullptr && !onlineNote.empty()) {
+        Ui::textCentered(target, onlineNote, sf::FloatRect(card.left, card.top + 144, card.width, 24), 16, Ui::ACCENT,
+                         true);
+    }
     target.draw(playAgainButton);
     target.draw(endLeaderboardButton);
     target.draw(endMenuButton);
@@ -1390,11 +1822,21 @@ void GuiGame::drawConfirmDialog(sf::RenderTarget& target) const {
     std::string question;
     if (dialog == Dialog::CONFIRM_RESIGN) {
         title = "Resign?";
-        question = playerOf(turn).getName() + ", do you really want to give up?";
+        Color resigner = (network != nullptr) ? onlineColor : turn;
+        question = playerOf(resigner).getName() + ", do you really want to give up?";
+    } else if (dialog == Dialog::CONFIRM_DRAW && network != nullptr) {
+        title = "Draw offered";
+        question = playerOf(opposite(onlineColor)).getName() + " offers a draw. Do you accept?";
     } else if (dialog == Dialog::CONFIRM_DRAW) {
         title = "Draw offered";
         question = playerOf(opposite(turn)).getName() + ", " + playerOf(turn).getName() +
                    " offers a draw. Do you accept?";
+    } else if (dialog == Dialog::CONFIRM_REMATCH) {
+        title = "Rematch?";
+        question = playerOf(opposite(onlineColor)).getName() + " wants a rematch (colours swap). Play again?";
+    } else if (network != nullptr) {
+        title = "Leave this game?";
+        question = "This ends the online game for both of you.";
     } else {
         title = "Leave this game?";
         question = "Moves you have not saved will be lost.";
