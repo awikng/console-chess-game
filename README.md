@@ -72,14 +72,14 @@ the demo saves.
 The window can be resized or maximised (e.g. on a projector). Everything is drawn on a 1000 x 680 canvas that an
 `sf::View` scales to fit, and every click is converted back to canvas coordinates, so clicks stay exact.
 
-| GUI class (in `gui/`) | Job |
+| GUI class (file in `gui/`) | Job |
 |---|---|
-| `Widget` (abstract) | `: public sf::Drawable`. Base of all controls: pure virtual `handleEvent()`, and the inherited pure virtual `draw()` |
-| `Button`, `TextBox` | `: public Widget`, override `handleEvent()` and `draw(sf::RenderTarget&, sf::RenderStates) const` |
-| `BoardView` | `: public sf::Drawable`. Draws a `Board` (squares, coordinates, highlights, pieces) with `window.draw(boardView)` and turns clicks into squares |
-| `PieceArt` | draws our own pieces from simple shapes, once, into 12 textures at startup (static members, no image files) |
-| `Ui` | fonts, colours, text and rounded-panel helpers (static members) |
-| `GuiGame` | screens, dialogs, turns and the computer opponent; owns a `Board` and a `History<Move>`, works with two `Player`s and a `Bot*` |
+| `Widget` (abstract, `Widgets.h`) | `: public sf::Drawable`. Base of all controls: pure virtual `handleEvent()`, and the inherited pure virtual `draw()` |
+| `Button`, `TextBox` (`Widgets.h`) | `: public Widget`, override `handleEvent()` and `draw(sf::RenderTarget&, sf::RenderStates) const` |
+| `BoardView` (`BoardView.h`) | `: public sf::Drawable`. Draws a `Board` (squares, coordinates, highlights, pieces) with `window.draw(boardView)` and turns clicks into squares |
+| `PieceArt` (`Ui.h`) | draws our own pieces from simple shapes, once, into 12 textures at startup (static members, no image files) |
+| `Ui` (`Ui.h`) | fonts, colours, text and rounded-panel helpers (static members) |
+| `GuiGame` (`GuiGame.h`) | screens, dialogs, turns and the computer opponent; owns a `Board` and a `History<Move>`, works with two `Player`s and a `Bot*` |
 | `Platform.h/.cpp` (helper) | the only file that includes `<windows.h>`: reads the font built into the exe, shows an error box |
 
 The font is **DejaVu Sans** (`assets/`, free licence in `assets/LICENSE-DejaVu.txt`). `gui/chess_gui.rc` builds
@@ -198,9 +198,42 @@ sh build_tests.sh        (Linux / Git Bash)
 
 Every place an OOP concept is used has a comment starting with `// OOP:`. To list them all:
 ```
-grep -n "// OOP:" *.h *.cpp          (Git Bash / Linux)
-findstr /n /c:"// OOP:" *.h *.cpp    (Windows cmd)
+grep -rn "// OOP:" --include=*.h --include=*.cpp .     (Git Bash / Linux)
+findstr /s /n /c:"// OOP:" *.h *.cpp                 (Windows cmd)
 ```
+
+### Source files
+
+Related classes are grouped into one file. Each grouped file starts with a comment that lists the classes in it,
+and every class begins at a banner like this:
+```
+// =============================================================================================
+//  Knight
+// =============================================================================================
+```
+
+| File | Classes inside |
+|---|---|
+| `Position.h` / `.cpp` | `Position`, `Move` |
+| `Pieces.h` / `.cpp` | `Piece` (with `enum class Color`), `Pawn`, `Knight`, `King`, `Rook`, `Bishop`, `Queen` |
+| `Board.h` / `.cpp` | `Board` |
+| `Player.h` / `.cpp` | `Player` |
+| `FileManager.h` / `.cpp` | `FileManager` (and the `SaveData` struct) |
+| `Game.h` / `.cpp` | `Game` |
+| `Exceptions.h` | `InvalidMoveException`, `InvalidInputException`, `FileException` (header only: each is tiny) |
+| `Templates.h` | `History<T>`, `getInput<T>` (with `readLine()` and `askYesNo()`) (header only: templates must be) |
+| `Bots.h` / `.cpp` | `Bot`, `EasyBot`, `MediumBot`, `HardBot` |
+| `Console.h` / `.cpp` | `Console` (coloured text) |
+| `main.cpp` | `main()` of the console game |
+| `gui/Widgets.h` / `.cpp` | `Widget`, `Button`, `TextBox` |
+| `gui/Ui.h` / `.cpp` | `Ui`, `PieceArt` |
+| `gui/BoardView.h` / `.cpp` | `BoardView` |
+| `gui/GuiGame.h` / `.cpp` | `GuiGame` |
+| `gui/Platform.h` / `.cpp` | helper functions, the only code that includes `<windows.h>` |
+| `gui/IconData.h`, `gui/main_gui.cpp` | the window icon bytes; `main()` of the graphical version |
+| `tests/` | the automated tests (their own `main()`) |
+
+### Classes
 
 | Class | Job |
 |---|---|
@@ -219,7 +252,7 @@ findstr /n /c:"// OOP:" *.h *.cpp    (Windows cmd)
 | `Console` (extra) | colours: `SetConsoleTextAttribute` on Windows, ANSI codes elsewhere |
 | `Bot` (abstract, extra) | computer opponent: pure virtual `chooseMove(const Board&, Color)`; uses Board's own legal move generator |
 | `EasyBot`, `MediumBot`, `HardBot` (extra) | `: public Bot`. Easy: random legal move. Medium: 1-move look-ahead (captures, checks, no hanging pieces). Hard: minimax + alpha-beta, depth 4 within 1.5 s, material + piece-square evaluation |
-| `Input.h` (extra) | `template <class T> T getInput(prompt)`: safe input that never leaves `cin` broken |
+| `getInput<T>` (extra, in `Templates.h`) | `template <class T> T getInput(prompt)`: safe input that never leaves `cin` broken |
 
 Where to find each concept:
 
@@ -227,12 +260,12 @@ Where to find each concept:
 |---|---|
 | Constructors / destructors | `Board::Board()` places 32 pieces; `Board::~Board()` deletes all pieces, including captured ones |
 | Function overloading | `Board::movePiece(Position, Position)` and `Board::movePiece(const std::string&)` |
-| Function overriding | `isValidMove()` and `display()` in every piece class |
+| Function overriding | `isValidMove()` and `display()` in every piece class (`Pieces.cpp`) |
 | Runtime polymorphism | `Board::isLegalMove()` and `Board::isSquareAttacked()` call `piece->isValidMove()` / `canAttack()` through `Piece*` |
 | Static members | `Piece::pieceCount`, `Game::totalGames` |
 | Friends | `operator<<` is a friend of Board; `Game` is a friend class of Board (it reads `grid` to draw it) |
 | Operator overloading | `Position ==, !=`, `<<` for Board and Piece, `Player ++` |
 | Exceptions | thrown in `Position`, `Board::movePiece`, `FileManager`; caught in `Game::playLoop()` and `Game::run()` |
 | File handling | `FileManager.cpp` (`ofstream` / `ifstream`) |
-| Templates | `History.h`, `Input.h` |
+| Templates | `Templates.h`: `History<T>` (class template) and `getInput<T>` (function template) |
 | STL | `std::vector<Move>`, `std::vector<Piece*>`, `std::map<std::string, Player>`, `std::sort`, `std::find_if` (finding the King) |

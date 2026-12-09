@@ -5,9 +5,8 @@
 #include <string>
 #include <vector>
 
-#include "Move.h"
-#include "Piece.h"
 #include "Position.h"
+#include "Pieces.h"
 
 class Board {
 private:

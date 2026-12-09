@@ -1,9 +1,17 @@
 #ifndef GUI_UI_H
 #define GUI_UI_H
 
-#include <string>
+// Ui.h - the look of the GUI.
+// Classes in this file (each one starts at a banner below):
+//   Ui         fonts, colours, text and panel helpers (static members)
+//   PieceArt   our own piece drawings, made once into 12 textures (static members)
 
 #include <SFML/Graphics.hpp>
+#include <string>
+
+// =============================================================================================
+//  Ui
+// =============================================================================================
 
 // The look of the whole GUI in one place: fonts, colours and drawing helpers.
 // OOP: static members — there is only one look, so everything is static (no Ui object is ever made)
@@ -74,6 +82,30 @@ public:
     static void panel(sf::RenderTarget& target, sf::FloatRect box, sf::Color color);  // rounded box, thin border
 
     static void showError(const std::string& message);  // a message box (Windows) when the GUI cannot start
+};
+
+// =============================================================================================
+//  PieceArt
+// =============================================================================================
+
+// Our own chess pieces, drawn with simple shapes (rectangles, circles, triangles). No image files.
+// At startup each of the 12 pieces is drawn ONCE, big, into a texture. After that a piece on the board is
+// just that picture, scaled to the size we need (smooth, and much faster than drawing all the shapes again).
+// OOP: static members — the 12 pictures are shared by the whole program, so PieceArt is used as PieceArt::draw(...)
+class PieceArt {
+private:
+    static const int TEXTURE_SIZE = 256;  // pixels
+    // Made with new in load() and deleted in unload(), while the window is still open
+    static sf::Texture* textures[12];     // index: see textureIndex()
+
+    static int textureIndex(char symbol);
+
+public:
+    static bool load();    // call after the window is open
+    static void unload();  // call before the window closes
+
+    // symbol: 'P','N','B','R','Q','K' = White, lowercase = Black (the same letters as Piece::getSymbol())
+    static void draw(sf::RenderTarget& target, char symbol, sf::Vector2f center, float size);
 };
 
 #endif

@@ -1,13 +1,7 @@
 #include "Board.h"
 
-#include "Bishop.h"
-#include "InvalidInputException.h"
-#include "InvalidMoveException.h"
-#include "King.h"
-#include "Knight.h"
-#include "Pawn.h"
-#include "Queen.h"
-#include "Rook.h"
+#include "Pieces.h"
+#include "Exceptions.h"
 
 #include <algorithm>
 #include <cctype>

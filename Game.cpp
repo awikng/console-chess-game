@@ -1,10 +1,8 @@
 #include "Game.h"
 
 #include "Console.h"
-#include "FileException.h"
-#include "Input.h"
-#include "InvalidInputException.h"
-#include "InvalidMoveException.h"
+#include "Exceptions.h"
+#include "Templates.h"
 
 #include <cctype>
 #include <iomanip>

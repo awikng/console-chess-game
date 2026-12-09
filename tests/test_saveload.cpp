@@ -1,6 +1,6 @@
 // Save -> load round trip and broken-file tests (tests only, not part of the game).
 
-#include "../FileException.h"
+#include "../Exceptions.h"
 #include "../FileManager.h"
 #include "../Game.h"
 #include "TestHelpers.h"

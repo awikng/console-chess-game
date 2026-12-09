@@ -12,8 +12,13 @@ below was promised to the teacher. Do not rename, merge or drop any of them.** Y
 ## Hard rules
 - C++17, standard library only. No external libraries, no `using namespace std;` in headers.
 - Must compile with BOTH: `g++ -std=c++17 -Wall -Wextra -o chess *.cpp` (Code::Blocks / Linux) and Visual Studio 2022.
-- One `.h` + one `.cpp` per class, all in the repo root (flat — easy to add to a VS / Code::Blocks project).
-  Templates (`History<T>`, `getInput<T>`) live entirely in their header.
+- Related classes are grouped into one `.h` + one `.cpp`, all in the repo root (flat — easy to add to a VS /
+  Code::Blocks project): `Position.h/.cpp` (Position, Move), `Pieces.h/.cpp` (Piece … Queen), `Bots.h/.cpp`
+  (Bot … HardBot), `Exceptions.h` (the 3 exceptions, header only), `Templates.h` (`History<T>`, `getInput<T>`,
+  header only), and one file pair each for Board, Player, FileManager, Game, Console; `main.cpp`.
+  `gui/` groups the same way: `Widgets.h/.cpp` (Widget, Button, TextBox), `Ui.h/.cpp` (Ui, PieceArt), BoardView,
+  GuiGame, Platform. Each grouped file starts with a comment listing its classes; every class begins at a
+  `// ====...` banner with its name. Keep new classes in this scheme.
 - Code must be **student-readable**: short functions, clear names, no clever tricks, no lambdas-inside-lambdas,
   no smart-pointer gymnastics (the proposal promises raw `new`/`delete` + destructors).
 - Every place an OOP concept from the table below is used gets a one-line comment starting with `// OOP:`
@@ -90,7 +95,7 @@ below was promised to the teacher. Do not rename, merge or drop any of them.** Y
 - It reuses the engine classes unchanged (Board, pieces, Move, History, Player, FileManager, Bot/EasyBot/
   MediumBot/HardBot). It never includes Game.cpp, Console.cpp or main.cpp. Root `g++ *.cpp` must still build only
   the console game.
-- OOP in the GUI: `Widget : public sf::Drawable` (abstract), `Button`/`TextBox : public Widget`,
+- OOP in the GUI: `Widget : public sf::Drawable` (abstract), `Button`/`TextBox : public Widget` (all in `Widgets.h`),
   `BoardView : public sf::Drawable`; each overrides `draw(sf::RenderTarget&, sf::RenderStates) const`. Mark with `// OOP:`.
 - Layout is a fixed 1000 x 680 canvas scaled by an `sf::View`; every mouse position goes through
   `window.mapPixelToCoords` so clicks stay right after resizing / maximising.
@@ -101,7 +106,7 @@ below was promised to the teacher. Do not rename, merge or drop any of them.** Y
   only if it is behind on material.
 - Assets: font DejaVu Sans in `assets/` with `assets/LICENSE-DejaVu.txt`, built into the exe via
   `gui/chess_gui.rc` (RCDATA) and read back in `gui/Platform.cpp` (the only file that includes `<windows.h>`).
-  Pieces are our own shape drawings (`PieceArt`); no copyrighted sprite sets or fonts.
+  Pieces are our own shape drawings (`PieceArt`, in `gui/Ui.h`); no copyrighted sprite sets or fonts.
 - Only free/open-source assets. Never commit `chess_gui.exe` or `*.o`.
 
 ## Files

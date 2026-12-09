@@ -1,8 +1,7 @@
 #include "BoardView.h"
-#include "PieceArt.h"
 #include "Ui.h"
 
-#include "../Piece.h"
+#include "../Pieces.h"
 
 #include <string>
 

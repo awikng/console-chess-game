@@ -8,15 +8,13 @@
 #include <SFML/Graphics.hpp>
 
 #include "BoardView.h"
-#include "Button.h"
-#include "TextBox.h"
-#include "Widget.h"
+#include "Widgets.h"
 
 #include "../Board.h"
-#include "../Bot.h"
+#include "../Bots.h"
 #include "../FileManager.h"
-#include "../History.h"
-#include "../Move.h"
+#include "../Templates.h"
+#include "../Position.h"
 #include "../Player.h"
 
 enum class Screen { MENU, SETUP_FRIEND, SETUP_COMPUTER, PLAYING, GAME_OVER, LEADERBOARD };

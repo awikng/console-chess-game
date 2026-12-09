@@ -1,15 +1,10 @@
 #include "GuiGame.h"
 #include "IconData.h"
-#include "PieceArt.h"
 #include "Ui.h"
 
-#include "../EasyBot.h"
-#include "../FileException.h"
-#include "../HardBot.h"
-#include "../InvalidInputException.h"
-#include "../InvalidMoveException.h"
-#include "../MediumBot.h"
-#include "../Piece.h"
+#include "../Bots.h"
+#include "../Exceptions.h"
+#include "../Pieces.h"
 
 #include <algorithm>
 #include <cctype>

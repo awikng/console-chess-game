@@ -5,9 +5,8 @@
 // (Windows: run build_tests.bat, Linux/Git Bash: sh build_tests.sh)
 
 #include "../Board.h"
-#include "../InvalidInputException.h"
-#include "../InvalidMoveException.h"
-#include "../Queen.h"
+#include "../Exceptions.h"
+#include "../Pieces.h"
 #include "TestHelpers.h"
 
 #include <cctype>

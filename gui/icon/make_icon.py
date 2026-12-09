@@ -2,7 +2,7 @@
 #   gui/icon/chess.ico   - Windows icon with several sizes (embedded into chess_gui.exe by build_gui.bat)
 #   gui/IconData.h       - the same art as PNG bytes, used for the SFML window icon
 #
-# Original art: the knight uses the same shape coordinates as gui/PieceArt.cpp.
+# Original art: the knight uses the same shape coordinates as gui/Ui.cpp (PieceArt).
 # Pure Python (no extra packages). Run from the repo root:  python gui/icon/make_icon.py
 
 import math
@@ -20,7 +20,7 @@ BORDER = (92, 62, 40)
 OUTLINE = (20, 20, 22)
 IVORY = (248, 244, 232)
 
-# Knight shape in "piece units" (copied from knightShape() in gui/PieceArt.cpp)
+# Knight shape in "piece units" (copied from knightShape() in gui/Ui.cpp, PieceArt section)
 KNIGHT_POLYGONS = [
     [(-16, 30), (24, 30), (20, -14), (-6, -2)],               # neck and chest
     [(-4, -34), (16, -30), (20, -12), (-22, 6), (-30, -4)],   # head

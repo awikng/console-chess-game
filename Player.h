@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "Piece.h"
+#include "Pieces.h"
 
 class Player {
 private:

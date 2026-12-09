@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "Board.h"
-#include "Move.h"
+#include "Position.h"
 #include "Player.h"
 
 // Everything read from a save file. Game replays 'moves' to rebuild the position.

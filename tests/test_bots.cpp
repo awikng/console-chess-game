@@ -1,11 +1,8 @@
 // Tests for the computer opponents (tests only, not part of the game).
 
 #include "../Board.h"
-#include "../Bot.h"
-#include "../EasyBot.h"
-#include "../HardBot.h"
-#include "../InvalidMoveException.h"
-#include "../MediumBot.h"
+#include "../Bots.h"
+#include "../Exceptions.h"
 #include "TestHelpers.h"
 
 #include <chrono>

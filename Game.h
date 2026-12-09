@@ -6,8 +6,8 @@
 
 #include "Board.h"
 #include "FileManager.h"
-#include "History.h"
-#include "Move.h"
+#include "Templates.h"
+#include "Position.h"
 #include "Player.h"
 
 enum class GameResult { ONGOING, WHITE_WINS, BLACK_WINS, DRAW };

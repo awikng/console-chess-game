@@ -1,5 +1,5 @@
 #include "FileManager.h"
-#include "FileException.h"
+#include "Exceptions.h"
 
 #include <algorithm>
 #include <fstream>
