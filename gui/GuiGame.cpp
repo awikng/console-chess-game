@@ -93,11 +93,11 @@ GuiGame::GuiGame()
       screen(Screen::MENU), dialog(Dialog::NONE), leaderboardReturn(Screen::MENU),
       messageIsError(false), historyScroll(0), chosenColor(Color::WHITE), chosenLevel(1),
       boardView(52.0f, 40.0f, 70.0f),
-      friendButton(sf::FloatRect(350, 270, 300, 50), "Play with Friend", ButtonStyle::PRIMARY),
-      computerButton(sf::FloatRect(350, 330, 300, 50), "Play with Computer", ButtonStyle::PRIMARY),
-      menuLoadButton(sf::FloatRect(350, 390, 300, 50), "Load Game"),
-      menuLeaderboardButton(sf::FloatRect(350, 450, 300, 50), "Leaderboard"),
-      exitButton(sf::FloatRect(350, 520, 300, 50), "Exit", ButtonStyle::DANGER),
+      friendButton(sf::FloatRect(350, 250, 300, 50), "Play with Friend", ButtonStyle::PRIMARY),
+      computerButton(sf::FloatRect(350, 310, 300, 50), "Play with Computer", ButtonStyle::PRIMARY),
+      menuLoadButton(sf::FloatRect(350, 370, 300, 50), "Load Game"),
+      menuLeaderboardButton(sf::FloatRect(350, 430, 300, 50), "Leaderboard"),
+      exitButton(sf::FloatRect(350, 500, 300, 50), "Exit", ButtonStyle::DANGER),
       whiteNameBox(sf::FloatRect(330, 208, 340, 44), "one word, e.g. Owais", 12),
       blackNameBox(sf::FloatRect(330, 300, 340, 44), "one word, e.g. Haris", 12),
       friendStartButton(sf::FloatRect(330, 392, 340, 50), "Start Game", ButtonStyle::PRIMARY),
@@ -1122,17 +1122,15 @@ void GuiGame::drawTitle(sf::RenderTarget& target, const std::string& title) cons
 }
 
 void GuiGame::drawMenuScreen(sf::RenderTarget& target) const {
-    Ui::textCentered(target, "CHESS", sf::FloatRect(0, 40, Ui::WIDTH, 80), 76, Ui::TEXT, true);
-    Ui::textCentered(target, "Object-Oriented Programming Lab  -  BSE-3A  -  Bahria University H-11",
-                     sf::FloatRect(0, 118, Ui::WIDTH, 24), 17, Ui::TEXT_DIM);
+    Ui::textCentered(target, "CHESS", sf::FloatRect(0, 46, Ui::WIDTH, 80), 76, Ui::TEXT, true);
 
     // A row of pieces as decoration
     const char row[8] = {'R', 'N', 'B', 'Q', 'k', 'b', 'n', 'r'};
     for (int i = 0; i < 8; i++) {
-        PieceArt::draw(target, row[i], sf::Vector2f(Ui::WIDTH / 2.0f + (i - 3.5f) * 62.0f, 192), 60);
+        PieceArt::draw(target, row[i], sf::Vector2f(Ui::WIDTH / 2.0f + (i - 3.5f) * 62.0f, 172), 60);
     }
 
-    Ui::panel(target, sf::FloatRect(330, 250, 340, 340), Ui::PANEL);
+    Ui::panel(target, sf::FloatRect(330, 230, 340, 340), Ui::PANEL);
     // OOP: runtime polymorphism — window.draw(button) calls Button::draw (sf::Drawable::draw is virtual)
     target.draw(friendButton);
     target.draw(computerButton);
