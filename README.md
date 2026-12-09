@@ -8,6 +8,7 @@ A two-player chess game for the console, written in C++17 for the Object-Oriente
 
 It has all the rules of chess: check, checkmate, stalemate, castling, en passant and pawn promotion.
 It also has undo, save/load, a leaderboard and a coloured board.
+There is also a graphical version (`chess_gui.exe`, SFML) with a computer opponent (Easy / Medium / Hard).
 
 ---
 
@@ -37,39 +38,53 @@ that has no MinGW installed (for example the projector laptop).
 
 ---
 
-## Graphical version (raylib)
+## Graphical version (SFML)
 
-There is also a windowed version with the mouse. It uses the **same chess classes** (Board, the pieces,
-Move, History, Player, FileManager), so the rules, save files and leaderboard are shared with the console game.
+There is also a windowed version played with the mouse, made with **SFML 2.6**. It uses the **same chess classes**
+(Board, the pieces, Move, History, Player, FileManager and the Bots), so the rules, save files and leaderboard are
+shared with the console game.
 
-**Build (Windows):** install raylib in MSYS2 (`pacman -S mingw-w64-ucrt-x86_64-raylib`), then double-click
-**`build_gui.bat`**. It makes **`chess_gui.exe`**. Everything is linked statically, so this one file runs on any
-Windows 10/11 PC without MSYS2. Copy the `demo` folder next to it for the demo saves.
+**Build (Windows):** install SFML in the MSYS2 UCRT64 shell (`pacman -S mingw-w64-ucrt-x86_64-sfml`), then
+double-click **`build_gui.bat`**. It makes **`chess_gui.exe`**. SFML is linked statically and the font is built
+into the exe, so this one file runs on any Windows 10/11 PC without MSYS2. Copy the `demo` folder next to it for
+the demo saves.
 
 **Screens:**
-- **Start:** type both names (one word each, Tab switches box, Enter starts). You can also open Load Game or the Leaderboard here.
+- **Main menu:** Play with Friend, Play with Computer, Load Game, Leaderboard, Exit.
+- **Play with Friend:** type both names (one word each, Tab switches box, Enter starts).
+- **Play with Computer:** type your name, pick your colour (White or Black) and the level (Easy, Medium, Hard).
+  The computer plays as `EasyBot`, `MediumBot` or `HardBot`. These names are reserved: a person cannot use them,
+  so a loaded save always knows which player is the computer.
 - **Game:** click a piece to see its legal moves (dots, or rings on pieces you can capture), then click a target.
   The last move is highlighted, and a King in check turns red. A pawn reaching the last rank opens a Q/R/B/N picker.
   The side panel shows the players, whose turn it is, captured pieces, the material lead, the move list
   (scroll with the mouse wheel) and the buttons **Undo, Save, Load, New Game, Resign, Draw**.
   The Load dialog has one-click buttons for the five demo games.
-- **End:** shows the result (checkmate, stalemate, resignation, draw) and updates the leaderboard.
+- **Against the computer:** while it thinks, the panel shows *"Computer is thinking..."* and the buttons wait. The
+  window never freezes, because the computer thinks on a second thread (`std::async`) using its own copy of the
+  board. **Undo** takes back the computer's reply and your move, so it is your turn again. **Draw**: the
+  computer accepts only if it is behind on material. Loading a save that has a computer player continues the game
+  against that computer.
+- **End:** shows the result (checkmate, stalemate, resignation, draw) and updates the leaderboard (computer
+  players are on it too).
 - **Leaderboard:** players sorted by wins.
 
-The window can be resized or maximised (e.g. on a projector) and everything scales to fit.
+The window can be resized or maximised (e.g. on a projector). Everything is drawn on a 1000 x 680 canvas that an
+`sf::View` scales to fit, and every click is converted back to canvas coordinates, so clicks stay exact.
 
 | GUI class (in `gui/`) | Job |
 |---|---|
-| `Widget` (abstract) | base of all controls: pure virtual `update()` / `draw()` |
-| `Button`, `TextBox` | `: public Widget`, override `update()` and `draw()` |
-| `BoardView` | draws a `Board` (squares, coordinates, highlights, pieces) and turns clicks into squares |
-| `PieceArt` | draws our own pieces from simple shapes (static functions, no image files) |
-| `Ui` | fonts, colours and text helpers (static members) |
-| `GuiGame` | screens, dialogs and turns; owns a `Board` and a `History<Move>`, works with two `Player`s |
+| `Widget` (abstract) | `: public sf::Drawable`. Base of all controls: pure virtual `handleEvent()`, and the inherited pure virtual `draw()` |
+| `Button`, `TextBox` | `: public Widget`, override `handleEvent()` and `draw(sf::RenderTarget&, sf::RenderStates) const` |
+| `BoardView` | `: public sf::Drawable`. Draws a `Board` (squares, coordinates, highlights, pieces) with `window.draw(boardView)` and turns clicks into squares |
+| `PieceArt` | draws our own pieces from simple shapes, once, into 12 textures at startup (static members, no image files) |
+| `Ui` | fonts, colours, text and rounded-panel helpers (static members) |
+| `GuiGame` | screens, dialogs, turns and the computer opponent; owns a `Board` and a `History<Move>`, works with two `Player`s and a `Bot*` |
+| `Platform.h/.cpp` (helper) | the only file that includes `<windows.h>`: reads the font built into the exe, shows an error box |
 
-`gui/RaylibWrapper.h` puts raylib inside `namespace rl`, because raylib has its own `Color` type that would clash
-with our `enum class Color`. `gui/GlfwStaticLink.cpp` is only a build fix that makes the fully static exe possible.
-The GUI files are in their own folder so that `g++ *.cpp` in the root still builds only the console game.
+The font is **DejaVu Sans** (`assets/`, free licence in `assets/LICENSE-DejaVu.txt`). `gui/chess_gui.rc` builds
+it and the app icon into the exe. The pieces and the icon are our own drawings. The GUI files are in their own
+folder so that `g++ *.cpp` in the root still builds only the console game.
 
 ---
 
@@ -115,6 +130,22 @@ Each demo save stops one move before something interesting. Choose **Load Game**
 Good things to show the examiner:
 - Bad input: `hello`, `z9 z9`, `e2 e5`, moving the opponent's piece. You get a clear message and no crash.
 - A pinned piece cannot move, and you cannot castle through check.
+
+**Graphical version (`chess_gui.exe`)**, about 5 minutes. Maximise the window on the projector first.
+1. **Load Game → Scholar's mate** (demo button) → Load. Click the queen on h5, then f7: checkmate, end screen,
+   leaderboard updated. Click **Leaderboard** to show it.
+2. **Main Menu → Load Game → Promotion**. Click b7, then b8: the Q/R/B/N picker opens. Pick the Knight, then
+   **Undo** to bring the pawn back.
+3. **Load → Castling**. Click the White king: g1 is marked. Click g1: the king and the h1 rook move together.
+   Black can then castle queen-side (e8 → c8).
+4. **New Game → Play with Computer**. Type `HardBot` as your name to show it is refused (reserved for the
+   computer). Then type your own name, choose **Black** and **Hard**: the computer opens the game. Point out
+   *"Computer is thinking..."*: the window still reacts (hover the buttons) because the computer runs on a
+   second thread.
+5. Play a move or two, then **Undo** (takes back both moves) and **Draw** (the computer declines unless it is
+   behind). **Save** as `vsbot.txt`, **New Game**, then **Load** `vsbot.txt`: the game continues against HardBot.
+6. Resize the window to a strange shape and keep clicking: the board scales and clicks still land on the right
+   squares.
 
 ---
 

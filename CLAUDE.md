@@ -81,6 +81,29 @@ below was promised to the teacher. Do not rename, merge or drop any of them.** Y
   the board), `undo`, `history`, `save`, `resign`, `draw` (opponent must accept y/n), `help`, `menu`.
 - Main menu: New Game, Load Game, Leaderboard, Exit. End-of-game screen shows the result and updates the leaderboard.
 
+## Graphical version (extra, on top of the proposal) — SFML 2.6
+- `gui/` holds the windowed version: `chess_gui.exe`, built by `build_gui.bat` with MSYS2 UCRT64 g++ and
+  **SFML 2.6.1** (`mingw-w64-ucrt-x86_64-sfml`). Write SFML **2.x** API only (`window.pollEvent(event)`,
+  `event.type == sf::Event::...`, `sf::FloatRect(left, top, w, h)`, `loadFromFile`), not SFML 3.
+- Linked fully static (`-static -DSFML_STATIC`, `libsfml-*-s.a` + FreeType deps): the exe needs only Windows'
+  own DLLs. Keep it that way so it runs on the demo laptop without MSYS2.
+- It reuses the engine classes unchanged (Board, pieces, Move, History, Player, FileManager, Bot/EasyBot/
+  MediumBot/HardBot). It never includes Game.cpp, Console.cpp or main.cpp. Root `g++ *.cpp` must still build only
+  the console game.
+- OOP in the GUI: `Widget : public sf::Drawable` (abstract), `Button`/`TextBox : public Widget`,
+  `BoardView : public sf::Drawable`; each overrides `draw(sf::RenderTarget&, sf::RenderStates) const`. Mark with `// OOP:`.
+- Layout is a fixed 1000 x 680 canvas scaled by an `sf::View`; every mouse position goes through
+  `window.mapPixelToCoords` so clicks stay right after resizing / maximising.
+- Computer opponent: runs on `std::async` with its own `Board` copy (`copyPositionFrom`); the main loop polls the
+  future each frame ("Computer is thinking..."), and the board and buttons are locked meanwhile. The computer's
+  player names `EasyBot`/`MediumBot`/`HardBot` are reserved (refused at name entry, any letter case); a loaded
+  save with exactly one of them resumes against that bot. Undo vs computer takes back two plies; it accepts a draw
+  only if it is behind on material.
+- Assets: font DejaVu Sans in `assets/` with `assets/LICENSE-DejaVu.txt`, built into the exe via
+  `gui/chess_gui.rc` (RCDATA) and read back in `gui/Platform.cpp` (the only file that includes `<windows.h>`).
+  Pieces are our own shape drawings (`PieceArt`); no copyrighted sprite sets or fonts.
+- Only free/open-source assets. Never commit `chess_gui.exe` or `*.o`.
+
 ## Files
 `savegame.txt` (format promised in the proposal):
 ```

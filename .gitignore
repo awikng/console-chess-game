@@ -88,5 +88,8 @@ Release/
 # Editor settings (machine-specific)
 .vscode/
 
+# Windows shortcuts (machine-specific)
+*.lnk
+
 # Python cache (from gui/icon/make_icon.py)
 __pycache__/

@@ -1,7 +1,12 @@
 // Windows resource file for chess_gui.exe, compiled by windres in build_gui.bat.
 //
-// The name GLFW_ICON matters: Windows Explorer shows the exe's first icon, and GLFW (the window
-// library inside raylib) also uses a resource with exactly this name as the default window icon.
-// The icon itself is drawn by gui/icon/make_icon.py (our own art).
+// APP_ICON:      the icon Windows Explorer and the taskbar show for chess_gui.exe.
+//                The icon itself is drawn by gui/icon/make_icon.py (our own art).
+// FONT_REGULAR,
+// FONT_BOLD:     the DejaVu Sans font files from assets/ (free licence: assets/LICENSE-DejaVu.txt).
+//                Building them into the exe means chess_gui.exe runs on its own, without the assets folder.
+//                Ui::loadFonts() reads them back with FindResource / LoadResource.
 
-GLFW_ICON ICON "gui/icon/chess.ico"
+APP_ICON ICON "gui/icon/chess.ico"
+FONT_REGULAR RCDATA "assets/DejaVuSans.ttf"
+FONT_BOLD RCDATA "assets/DejaVuSans-Bold.ttf"

@@ -1,17 +1,21 @@
 #include "Widget.h"
 
-Widget::Widget(rl::Rectangle bounds) : bounds(bounds) {}
+Widget::Widget(sf::FloatRect bounds) : bounds(bounds), hovered(false) {}
 
 Widget::~Widget() {}
 
-bool Widget::isHovered() const {
-    return rl::CheckCollisionPointRec(rl::GetMousePosition(), bounds);
+void Widget::updateHover(sf::Vector2f mouse) {
+    hovered = bounds.contains(mouse);
 }
 
-rl::Rectangle Widget::getBounds() const {
+bool Widget::isHovered() const {
+    return hovered;
+}
+
+sf::FloatRect Widget::getBounds() const {
     return bounds;
 }
 
-void Widget::setBounds(rl::Rectangle newBounds) {
+void Widget::setBounds(sf::FloatRect newBounds) {
     bounds = newBounds;
 }

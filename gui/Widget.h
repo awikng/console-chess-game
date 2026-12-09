@@ -1,27 +1,33 @@
 #ifndef GUI_WIDGET_H
 #define GUI_WIDGET_H
 
-#include "RaylibWrapper.h"
+#include <SFML/Graphics.hpp>
 
 // Something on screen that the user can interact with (a button, a text box, ...).
-// OOP: abstract class — update() and draw() are pure virtual, so only real widgets can exist
-class Widget {
+// OOP: inheritance from a library class — a Widget IS an sf::Drawable, so it can be drawn with window.draw(widget)
+// OOP: abstract class — handleEvent() and draw() are pure virtual, so only real widgets can exist
+class Widget : public sf::Drawable {
 protected:
-    rl::Rectangle bounds;  // position and size on the 1000 x 680 canvas
+    sf::FloatRect bounds;  // position and size on the 1000 x 680 canvas
+    bool hovered;          // is the mouse over this widget?
 
 public:
-    explicit Widget(rl::Rectangle bounds);
+    explicit Widget(sf::FloatRect bounds);
 
     // OOP: virtual destructor — widgets may be handled through Widget*
     virtual ~Widget();
 
-    // OOP: pure virtual functions — every widget reacts to the mouse/keyboard and draws itself its own way
-    virtual void update() = 0;
-    virtual void draw() const = 0;
+    // OOP: pure virtual function — every widget reacts to the mouse/keyboard its own way.
+    // 'mouse' is the mouse position on the canvas (already corrected for window resizing).
+    virtual void handleEvent(const sf::Event& event, sf::Vector2f mouse) = 0;
 
-    bool isHovered() const;  // is the mouse over this widget?
-    rl::Rectangle getBounds() const;
-    void setBounds(rl::Rectangle newBounds);
+    // (draw(sf::RenderTarget&, sf::RenderStates) const is the pure virtual function inherited from
+    //  sf::Drawable; Button and TextBox override it.)
+
+    void updateHover(sf::Vector2f mouse);  // called every frame
+    bool isHovered() const;
+    sf::FloatRect getBounds() const;
+    void setBounds(sf::FloatRect newBounds);
 };
 
 #endif

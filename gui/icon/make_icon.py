@@ -1,6 +1,6 @@
 # Draws the app icon (a white knight on a 2x2 chessboard tile) and writes:
 #   gui/icon/chess.ico   - Windows icon with several sizes (embedded into chess_gui.exe by build_gui.bat)
-#   gui/IconData.h       - the same art as PNG bytes, used for the raylib window icon
+#   gui/IconData.h       - the same art as PNG bytes, used for the SFML window icon
 #
 # Original art: the knight uses the same shape coordinates as gui/PieceArt.cpp.
 # Pure Python (no extra packages). Run from the repo root:  python gui/icon/make_icon.py

@@ -1,55 +1,54 @@
 #include "TextBox.h"
 #include "Ui.h"
 
-#include <cmath>
-
-TextBox::TextBox(rl::Rectangle bounds, const std::string& placeholder, size_t maxLength)
+TextBox::TextBox(sf::FloatRect bounds, const std::string& placeholder, size_t maxLength)
     : Widget(bounds), text(""), placeholder(placeholder), maxLength(maxLength), focused(false) {}
 
-void TextBox::update() {
+void TextBox::handleEvent(const sf::Event& event, sf::Vector2f mouse) {
     // A click inside focuses the box; a click anywhere else unfocuses it
-    if (rl::IsMouseButtonPressed(rl::MOUSE_BUTTON_LEFT)) {
-        focused = isHovered();
+    if (event.type == sf::Event::MouseButtonPressed && event.mouseButton.button == sf::Mouse::Left) {
+        focused = bounds.contains(mouse);
+        blinkClock.restart();
+        return;
     }
     if (!focused) {
         return;
     }
 
-    // Typed characters (raylib queues them; 0 means "no more this frame")
-    int key = rl::GetCharPressed();
-    while (key > 0) {
-        bool printable = (key > 32 && key < 127);  // visible ASCII, no space
+    // A typed character. Only visible ASCII letters, digits and signs; no spaces.
+    if (event.type == sf::Event::TextEntered) {
+        sf::Uint32 key = event.text.unicode;
+        bool printable = (key > 32 && key < 127);
         if (printable && text.size() < maxLength) {
             text += static_cast<char>(key);
+            blinkClock.restart();
         }
-        key = rl::GetCharPressed();
     }
 
-    // Backspace, also when held down
-    bool backspace = rl::IsKeyPressed(rl::KEY_BACKSPACE) || rl::IsKeyPressedRepeat(rl::KEY_BACKSPACE);
-    if (backspace && !text.empty()) {
+    // Backspace (holding it down repeats, because Windows repeats the key)
+    if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Backspace && !text.empty()) {
         text.pop_back();
+        blinkClock.restart();
     }
 }
 
-void TextBox::draw() const {
-    rl::DrawRectangleRounded(bounds, 0.2f, 8, Ui::PANEL_LIGHT);
-    rl::DrawRectangleRoundedLinesEx(bounds, 0.2f, 8, focused ? 2.0f : 1.0f, focused ? Ui::ACCENT : Ui::BORDER);
+void TextBox::draw(sf::RenderTarget& target, sf::RenderStates) const {
+    Ui::roundedRect(target, bounds, 0.2f, Ui::PANEL_LIGHT, focused ? Ui::ACCENT : Ui::BORDER, focused ? 2.0f : 1.0f);
 
-    float fontSize = bounds.height * 0.5f;
-    float textX = bounds.x + 12.0f;
-    float textY = bounds.y + (bounds.height - fontSize) / 2.0f;
+    float fontSize = bounds.height * 0.45f;
+    float textX = bounds.left + 12.0f;
+    float textY = bounds.top + (bounds.height - fontSize) / 2.0f;
     if (text.empty() && !focused) {
-        Ui::text(placeholder, textX, textY, fontSize, Ui::TEXT_DIM);
+        Ui::text(target, placeholder, textX, textY, fontSize, Ui::TEXT_DIM);
         return;
     }
-    Ui::text(text, textX, textY, fontSize, Ui::TEXT);
+    Ui::text(target, text, textX, textY, fontSize, Ui::TEXT);
 
-    // Blinking cursor after the last letter
-    bool cursorOn = std::fmod(rl::GetTime(), 1.0) < 0.5;
+    // Blinking cursor after the last letter (on for half a second, off for half a second)
+    bool cursorOn = blinkClock.getElapsedTime().asMilliseconds() % 1000 < 500;
     if (focused && cursorOn) {
         float cursorX = textX + Ui::textWidth(text, fontSize) + 2.0f;
-        rl::DrawRectangleRec(rl::Rectangle{cursorX, textY, 2.0f, fontSize}, Ui::TEXT);
+        Ui::rect(target, sf::FloatRect(cursorX, textY, 2.0f, fontSize), Ui::TEXT);
     }
 }
 
